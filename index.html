@@ -345,8 +345,9 @@
             </div>
           </div>
 
-          <!-- Tab: Scan Photo (OCR) -->
+          <!-- Tab: Scan Photo (AI Vision + Basic OCR fallback) -->
           <div id="pur-panel-scan" class="space-y-4">
+            <div id="ai-key-banner" class="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="flex flex-col justify-between border-2 border-dashed border-brand-200 bg-brand-50/40 rounded-2xl p-5 text-center gap-3">
                 <div>
@@ -396,7 +397,7 @@
               <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <i data-lucide="loader-2" id="ocr-spinner" class="w-4 h-4 text-brand-700 animate-spin shrink-0"></i>
-                  <span id="ocr-status-text" class="text-xs font-semibold text-slate-800 truncate">Reading bill text...</span>
+                  <span id="ocr-status-text" class="text-xs font-semibold text-slate-800 break-words">Reading bill text...</span>
                 </div>
                 <span id="ocr-percent" class="text-xs font-bold text-brand-700">0%</span>
               </div>
@@ -409,7 +410,7 @@
                 </div>
                 <div>
                   <label for="ocr-raw-text" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Extracted Raw Text (editable)</label>
-                  <textarea id="ocr-raw-text" rows="5" placeholder="Scanned text will appear here..." class="w-full p-2.5 rounded-lg border border-slate-200 text-xs font-mono bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
+                  <textarea id="ocr-raw-text" rows="6" placeholder="Scanned text will appear here..." class="w-full p-3 rounded-lg border border-slate-200 text-sm font-mono bg-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500/30"></textarea>
                   <button type="button" id="btn-reparse-ocr" class="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900">
                     <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
                     <span>Parse Text to Rows</span>
@@ -490,31 +491,61 @@
             </div>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[760px]">
+            <table class="w-full text-left border-collapse min-w-[1220px]">
               <thead>
-                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
-                  <th class="px-3 py-2.5">Medicine Name</th>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase">
+                  <th class="px-2 py-2.5 w-16">MFG</th>
+                  <th class="px-2 py-2.5 w-24">HSN</th>
+                  <th class="px-2 py-2.5 min-w-[170px]">Product Name</th>
+                  <th class="px-2 py-2.5 w-20">Pack</th>
                   <th class="px-2 py-2.5 w-28">Batch No</th>
                   <th class="px-2 py-2.5 w-32">Mfg Date</th>
                   <th class="px-2 py-2.5 w-32">Exp Date</th>
-                  <th class="px-2 py-2.5 w-24">MRP (₹)</th>
-                  <th class="px-2 py-2.5 w-20">Qty</th>
-                  <th class="px-2 py-2.5 w-20">GST %</th>
-                  <th class="px-2 py-2.5 w-12 text-center">Del</th>
+                  <th class="px-2 py-2.5 w-16 text-center">Qty</th>
+                  <th class="px-2 py-2.5 w-16 text-center">Free</th>
+                  <th class="px-2 py-2.5 w-24 text-right">MRP (₹)</th>
+                  <th class="px-2 py-2.5 w-24 text-right">Rate (₹)</th>
+                  <th class="px-2 py-2.5 w-16 text-center">GST %</th>
+                  <th class="px-2 py-2.5 w-24 text-right">Amount</th>
+                  <th class="px-2 py-2.5 w-10 text-center">Del</th>
                 </tr>
               </thead>
               <tbody id="pur-review-body" class="divide-y divide-slate-100 text-sm"></tbody>
             </table>
           </div>
-          <div class="px-4 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="text-xs text-slate-600">
-              Total Units: <span id="pur-total-units" class="font-bold text-slate-900">0</span> &nbsp;|&nbsp;
-              Est. MRP Value: <span id="pur-total-mrp" class="font-bold text-slate-900">₹0.00</span>
+          <div class="px-4 py-4 bg-slate-50 border-t border-slate-200 space-y-3">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+              <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+                <span class="text-[10px] text-slate-500 uppercase block">SubTotal</span>
+                <span id="pur-total-amt" class="text-sm font-bold text-slate-900">₹0.00</span>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 px-2.5 py-1.5">
+                <label for="pur-disc" class="text-[10px] text-slate-500 uppercase block">Less Disc (₹)</label>
+                <input type="number" step="0.01" id="pur-disc" value="0" class="w-full text-sm font-bold text-rose-600 focus:outline-none">
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 px-2.5 py-1.5">
+                <label for="pur-gst-amt" class="text-[10px] text-slate-500 uppercase block">GST Amt (₹)</label>
+                <input type="number" step="0.01" id="pur-gst-amt" value="0" class="w-full text-sm font-bold text-slate-900 focus:outline-none">
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 px-2.5 py-1.5">
+                <label for="pur-rounding" class="text-[10px] text-slate-500 uppercase block">Rounding (₹)</label>
+                <input type="number" step="0.01" id="pur-rounding" value="0" class="w-full text-sm font-bold text-slate-900 focus:outline-none">
+              </div>
+              <div class="col-span-2 sm:col-span-1 bg-brand-50 rounded-xl border border-brand-200 px-3 py-2">
+                <span class="text-[10px] text-brand-700 font-semibold uppercase block">Net Payable</span>
+                <span id="pur-net-payable" class="text-base font-bold text-brand-800">₹0.00</span>
+              </div>
             </div>
-            <button type="button" id="btn-commit-purchase" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-brand-700 text-white text-sm font-semibold hover:bg-brand-800 transition-colors shadow-sm disabled:opacity-40">
-              <i data-lucide="check-circle" class="w-4 h-4"></i>
-              <span>Save Purchase Bill to Stock</span>
-            </button>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+              <div class="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                <span>Total Units: <span id="pur-total-units" class="font-bold text-slate-900">0</span></span>
+                <span>MRP Value: <span id="pur-total-mrp" class="font-bold text-slate-900">₹0.00</span></span>
+              </div>
+              <button type="button" id="btn-commit-purchase" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-brand-700 text-white text-sm font-semibold hover:bg-brand-800 transition-colors shadow-sm disabled:opacity-40">
+                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                <span>Save Purchase Bill to Stock</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -825,6 +856,11 @@
           <div>
             <label for="set-gstin" class="block text-xs font-medium text-slate-700 mb-1">GSTIN (optional)</label>
             <input type="text" id="set-gstin" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm uppercase">
+          </div>
+          <div class="pt-2 border-t border-slate-100">
+            <label for="set-gemini-key" class="block text-xs font-semibold text-brand-800 mb-1">AI Bill Scanner Key (Free Gemini API Key)</label>
+            <input type="password" id="set-gemini-key" placeholder="AIza..." autocomplete="off" class="w-full px-3 py-2 rounded-xl border border-brand-200 bg-brand-50/40 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            <p class="text-[11px] text-slate-500 mt-1">Saved only on your phone. Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-brand-700 font-semibold underline">aistudio.google.com/apikey</a>.</p>
           </div>
           <button type="submit" class="w-full py-2 rounded-xl bg-brand-700 text-white text-sm font-semibold hover:bg-brand-800">Save Store Info</button>
         </form>
@@ -1368,39 +1404,72 @@
 
         const dateEl = document.getElementById('pur-date');
         if (!dateEl.value) dateEl.value = todayISO();
+        const banner = document.getElementById('ai-key-banner');
+        if (banner) {
+          if (state.store.geminiKey && state.store.geminiKey.length > 10) {
+            banner.className = 'rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-800';
+            banner.innerHTML = '<span class="flex items-center gap-1.5 font-semibold"><i data-lucide="sparkles" class="w-4 h-4"></i> Gemini AI Vision Scanner Active — high accuracy enabled</span><button type="button" id="btn-banner-settings" class="underline font-semibold">Manage Key</button>';
+          } else {
+            banner.className = 'rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900';
+            banner.innerHTML = '<span class="flex items-center gap-1.5"><i data-lucide="key-round" class="w-4 h-4 shrink-0"></i><span>Add your free <strong>Gemini AI Key</strong> for accurate bill reading (tiny dot-matrix &amp; pen ticks).</span></span><button type="button" id="btn-banner-settings" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">Add Key</button>';
+          }
+          const bs = document.getElementById('btn-banner-settings');
+          if (bs) bs.onclick = openSettings;
+        }
 
         const body = document.getElementById('pur-review-body');
         document.getElementById('pur-row-count').textContent = stagedPurchaseRows.length;
 
         if (stagedPurchaseRows.length === 0) {
-          body.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-xs text-slate-400">No items staged yet. Scan a bill photo, click "Try Sample Scanned Bill", paste CSV lines, or use Fast Entry above.</td></tr>`;
+          body.innerHTML = `<tr><td colspan="14" class="px-4 py-8 text-center text-xs text-slate-400">No items staged yet. Scan a bill photo, click "Try Sample Scanned Bill", paste CSV lines, or use Fast Entry above.</td></tr>`;
           document.getElementById('pur-total-units').textContent = '0';
+          document.getElementById('pur-total-amt').textContent = '₹0.00';
           document.getElementById('pur-total-mrp').textContent = '₹0.00';
+          document.getElementById('pur-net-payable').textContent = '₹0.00';
           document.getElementById('btn-commit-purchase').disabled = true;
           return;
         }
 
         let units = 0;
         let mrpVal = 0;
+        let billAmt = 0;
         body.innerHTML = stagedPurchaseRows.map((row, idx) => {
-          units += Number(row.qty) || 0;
-          mrpVal += (Number(row.qty) || 0) * (Number(row.mrp) || 0);
+          const q = Number(row.qty) || 0;
+          const fr = Number(row.free) || 0;
+          const m = Number(row.mrp) || 0;
+          const rt = Number(row.rate) || 0;
+          const amt = Number(row.amount) || (q * rt);
+          units += q + fr;
+          mrpVal += (q + fr) * m;
+          billAmt += amt;
           return `
             <tr class="hover:bg-slate-50/50">
-              <td class="px-2 py-2"><input type="text" data-pur-idx="${idx}" data-pur-field="name" value="${esc(row.name)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-medium focus:outline-none focus:border-brand-600"></td>
-              <td class="px-1.5 py-2"><input type="text" data-pur-idx="${idx}" data-pur-field="batch" value="${esc(row.batch)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-brand-600"></td>
-              <td class="px-1.5 py-2"><input type="month" data-pur-idx="${idx}" data-pur-field="mfg" value="${esc(row.mfg)}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-brand-600"></td>
-              <td class="px-1.5 py-2"><input type="month" data-pur-idx="${idx}" data-pur-field="exp" value="${esc(row.exp)}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-brand-600"></td>
-              <td class="px-1.5 py-2"><input type="number" step="0.01" data-pur-idx="${idx}" data-pur-field="mrp" value="${esc(row.mrp)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-right focus:outline-none focus:border-brand-600"></td>
-              <td class="px-1.5 py-2"><input type="number" min="1" data-pur-idx="${idx}" data-pur-field="qty" value="${esc(row.qty)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-center font-bold focus:outline-none focus:border-brand-600"></td>
-              <td class="px-1.5 py-2"><input type="number" min="0" max="28" data-pur-idx="${idx}" data-pur-field="gst" value="${esc(row.gst ?? 12)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-center focus:outline-none focus:border-brand-600"></td>
-              <td class="px-2 py-2 text-center"><button type="button" data-del-pur="${idx}" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50"><i data-lucide="x" class="w-4 h-4"></i></button></td>
+              <td class="px-1 py-2"><input type="text" data-pur-idx="${idx}" data-pur-field="mfgCo" value="${esc(row.mfgCo || '')}" placeholder="TOR" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs uppercase focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="text" data-pur-idx="${idx}" data-pur-field="hsn" value="${esc(row.hsn || '')}" placeholder="30049099" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-mono focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="text" data-pur-idx="${idx}" data-pur-field="name" value="${esc(row.name || '')}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-medium focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="text" data-pur-idx="${idx}" data-pur-field="pack" value="${esc(row.pack || '')}" placeholder="10's" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="text" data-pur-idx="${idx}" data-pur-field="batch" value="${esc(row.batch || '')}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="month" data-pur-idx="${idx}" data-pur-field="mfg" value="${esc(row.mfg || '')}" class="w-full px-1 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="month" data-pur-idx="${idx}" data-pur-field="exp" value="${esc(row.exp || '')}" class="w-full px-1 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="number" min="0" step="1" data-pur-idx="${idx}" data-pur-field="qty" value="${esc(row.qty ?? 1)}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs text-center font-bold focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="number" min="0" step="1" data-pur-idx="${idx}" data-pur-field="free" value="${esc(row.free ?? 0)}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs text-center focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="number" step="0.01" data-pur-idx="${idx}" data-pur-field="mrp" value="${esc(row.mrp ?? 0)}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs text-right focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="number" step="0.01" data-pur-idx="${idx}" data-pur-field="rate" value="${esc(row.rate ?? 0)}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs text-right focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="number" min="0" max="28" step="0.5" data-pur-idx="${idx}" data-pur-field="gst" value="${esc(row.gst ?? 5)}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs text-center focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1 py-2"><input type="number" step="0.01" data-pur-idx="${idx}" data-pur-field="amount" value="${esc(amt ? amt.toFixed(2) : '0.00')}" class="w-full px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs text-right font-semibold bg-slate-50 focus:outline-none focus:border-brand-600"></td>
+              <td class="px-1.5 py-2 text-center"><button type="button" data-del-pur="${idx}" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50"><i data-lucide="x" class="w-4 h-4"></i></button></td>
             </tr>
           `;
         }).join('');
 
+        const disc = parseFloat(document.getElementById('pur-disc').value) || 0;
+        const gstTot = parseFloat(document.getElementById('pur-gst-amt').value) || 0;
+        const roundAmt = parseFloat(document.getElementById('pur-rounding').value) || 0;
+        const netPay = billAmt - disc + gstTot + roundAmt;
         document.getElementById('pur-total-units').textContent = units;
+        document.getElementById('pur-total-amt').textContent = fmtINR(billAmt);
         document.getElementById('pur-total-mrp').textContent = fmtINR(mrpVal);
+        document.getElementById('pur-net-payable').textContent = fmtINR(netPay);
         document.getElementById('btn-commit-purchase').disabled = false;
       }
 
@@ -1435,96 +1504,198 @@
         return '';
       }
 
+      function extractInvoiceHeader(raw) {
+        const lines = String(raw || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        let supplier = '';
+        let billNo = '';
+        let date = '';
+        for (const line of lines.slice(0, 12)) {
+          if (!supplier && /(agencies|pharma|distribut|medical|enterprises|traders|drug)/i.test(line) && !/^to\s*:/i.test(line) && !/balaji/i.test(line)) {
+            supplier = line.replace(/^tax\s*invoice\s*/i, '').trim();
+          }
+          // Matches "Inv No: CN14268", "InvNo CN 14268", "Invoice No.: CN14268"
+          const invM = line.match(/inv(?:oice)?\s*no\.?\s*[:\-.]?\s*([A-Z0-9]{1,5}\s?[A-Z0-9\-\/]{3,16})/i);
+          if (invM && !billNo) {
+            const candidate = invM[1].replace(/\s+/g, '').replace(/[^A-Z0-9\-\/]/gi, '').toUpperCase();
+            if (candidate.length >= 4 && !/^(DATE|TYPE|CREDIT|CASH)$/.test(candidate)) {
+              billNo = candidate;
+            }
+          }
+          const dtM = line.match(/date\s*[:\-]?\s*(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/i);
+          if (dtM && !date) {
+            const dd = String(dtM[1]).padStart(2, '0');
+            const mm = String(dtM[2]).padStart(2, '0');
+            const yy = dtM[3].length === 2 ? `20${dtM[3]}` : dtM[3];
+            date = `${yy}-${mm}-${dd}`;
+          }
+        }
+        return { supplier, billNo, date };
+      }
+
       function parseCSVOrLines(raw) {
         const lines = String(raw || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
         const rows = [];
-        const skipRe = /^(gstin|dl\.?\s*no|drug\s*lic|phone|ph:|mob:|tel:|invoice|bill\s*(no|date)|tax\s*invoice|cash\s*memo|sub\s*total|grand\s*total|net\s*total|total\s*(amt|amount|qty)?|round\s*off|cgst|sgst|igst|bank|ifsc|upi|thank|signature|authorised|subject\s*to|terms|page\s*\d)/i;
-        const headerRe = /(particular|description|product|medicine|item).*(batch|exp|mrp|qty)/i;
-        const dateRe = /\b(?:(?:0?[1-9]|1[0-2])[\/\-](?:20[2-3]\d|[2-3]\d)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[\s\/\-]*(?:20[2-3]\d|[2-3]\d))\b/gi;
+        const skipRe = /(gstin|dl\.?\s*no|drug\s*lic|phone|\bph\b|\bmob\b|\btel\b|invoice|bill\s*(no|date)|tax\s*invoice|cash\s*memo|sub\s*total|subtotal|grand\s*total|net\s*total|net\s*payable|less\s*disc|rounding|adjust|tcs\s*amt|cgst|sgst|igst|\bbank\b|\bifsc\b|\bupi\b|thank|signature|cust\.?\s*sign|authorised|subject\s*to|terms|page\s*\d|cust\s*expr|have\s*a\s*nice|no\.?\s*of\s*items|no\.?\s*of\s*units|kallur|lakshmipuram|bastian|up\s*stairs|77\/185|52-168|balaji\s*medicals|to\s*:)/i;
+        const headerRe = /(product\s*name|particulars|description).*(batch|expr|exp|mrp|qty)/i;
+        const expRe = /\b(0?[1-9]|1[0-2])[\/\-](2[0-9]|3[0-9]|20[2-3][0-9])\b/;
+        const packRe = /^(\d+(?:[,'.]?s|gr|gm|g|ml|tab|tabs|cap|caps|l|kg|mg)|\d+[*x]\d+)$/i;
 
         lines.forEach(line => {
-          if (line.length < 5) return;
+          if (line.length < 8) return;
           if (skipRe.test(line) || headerRe.test(line)) return;
 
           // CSV line format
-          if (line.includes(',') && line.split(',').length >= 3) {
+          if (line.includes(',') && line.split(',').length >= 5) {
             const cols = line.split(',').map(c => c.trim());
             if (/^(medicine|item|product|name)\b/i.test(cols[0]) && /batch/i.test(cols[1] || '')) return;
+            const q = parseInt(cols[5], 10) || 1;
+            const mrp = parseFloat(cols[4]) || 0;
             rows.push({
+              mfgCo: '',
+              hsn: '',
               name: cols[0] || '',
+              pack: '',
               batch: (cols[1] || '').toUpperCase(),
-              mfg: parseDateToken(cols[2]) || addMonthsYM(-2),
+              mfg: parseDateToken(cols[2]) || '',
               exp: parseDateToken(cols[3]) || addMonthsYM(18),
-              mrp: parseFloat(cols[4]) || 0,
-              qty: parseInt(cols[5], 10) || 1,
-              gst: parseInt(cols[6], 10) || 12
+              qty: q,
+              free: 0,
+              mrp,
+              rate: 0,
+              gst: parseFloat(cols[6]) || 5,
+              amount: 0
             });
             return;
           }
 
-          // Free-text OCR invoice row
-          const dateHits = line.match(dateRe) || [];
-          const parsedDates = dateHits.map(parseDateToken).filter(Boolean);
-          const strippedDates = line.replace(dateRe, ' ');
+          // Expiry-anchored parser for Indian medical wholesale bills:
+          // [MFG?] [HSN 6-8 digits?] [Product Name] [Pack?] [Batch] [MM/YY] [Qty] [Free?] [MRP] [Rate] [GST%] [Amount]
+          const cleanLine = line.replace(/[|✓✔\/]{2,}/g, ' ').replace(/[|✓✔]/g, ' ').replace(/\s+/g, ' ').trim();
+          const expMatch = cleanLine.match(expRe);
+          if (!expMatch) return; // Require a real expiry date on invoice item lines to avoid address/junk rows!
 
-          // Remove common 4-8 digit HSN codes so they aren't confused with qty/batch
-          const cleaned = strippedDates.replace(/\b300[0-9]{1,5}\b/g, ' ').replace(/\b\d{6,8}\b/g, ' ');
+          const expIdx = expMatch.index;
+          const expTok = expMatch[0];
+          const expYM = parseDateToken(expTok);
+          if (!expYM) return;
 
-          // Find alphanumeric batch number (must contain at least 1 letter and 2 digits, excluding common units like 500mg, 10ml, 15s, 20g)
-          const unitRe = /^(\d+(?:mg|ml|mcg|gm|g|kg|tab|tabs|cap|caps|s|iu))$/i;
-          const tokens = cleaned.replace(/[|:,;]+/g, ' ').split(/\s+/).filter(Boolean);
-          let batch = '';
-          let batchIdx = -1;
-          for (let i = 0; i < tokens.length; i++) {
-            const t = tokens[i].replace(/[^A-Za-z0-9]/g, '');
-            if (t.length >= 4 && t.length <= 14 && /[A-Za-z]/.test(t) && /\d{2,}/.test(t) && !unitRe.test(t) && !/^(tab|cap|syr|inj|gel|crm|drp|oint|strip|pack|bottle)/i.test(t)) {
-              // Skip if it looks like the first word right after a serial number unless it has uppercase/digits mix typical of batches
-              if (i === 0 && /^[A-Za-z]+\d+$/.test(t) && t.length < 5) continue;
-              batch = t.toUpperCase();
-              batchIdx = i;
-              // Prefer a batch token that sits after the medicine name
-              if (i >= 1) break;
+          const leftStr = cleanLine.slice(0, expIdx).trim();
+          const rightStr = cleanLine.slice(expIdx + expTok.length).trim();
+          const leftTokens = leftStr.split(/\s+/).filter(Boolean);
+          if (leftTokens.length < 2) return;
+
+          // 1) Last token before Expiry is ALWAYS the Batch No (supports alphanumeric SHE5T15 & numeric 26050668)
+          let batch = leftTokens.pop().replace(/[^A-Za-z0-9\-]/g, '').toUpperCase();
+
+          // 2) Token before Batch may be Pack (e.g. 10,S / 4,s / 15GR)
+          let pack = '';
+          while (leftTokens.length > 0 && packRe.test(leftTokens[leftTokens.length - 1].replace(/[^A-Za-z0-9,.'*x]/g, ''))) {
+            const pk = leftTokens.pop();
+            if (!pack) pack = pk;
+          }
+
+          // 3) Check start of line for optional MFG (2-4 letters) and HSN (6-8 digits)
+          let mfgCo = '';
+          let hsn = '';
+          if (leftTokens.length >= 2 && /^[A-Za-z]{2,4}$/.test(leftTokens[0]) && /^\d{6,8}$/.test(leftTokens[1])) {
+            mfgCo = leftTokens.shift().toUpperCase();
+            hsn = leftTokens.shift();
+          } else if (leftTokens.length >= 1 && /^\d{6,8}$/.test(leftTokens[0])) {
+            hsn = leftTokens.shift();
+          } else if (leftTokens.length >= 1 && /^\d{1,2}\.?$/.test(leftTokens[0])) {
+            // Strip serial number if present
+            leftTokens.shift();
+          }
+
+          const name = leftTokens.join(' ').replace(/[^a-zA-Z0-9\s\-\+\.()\/]/g, ' ').replace(/\s+/g, ' ').trim();
+          if (name.length < 3) return;
+
+          // 4) Smart numeric extraction to the right of Expiry:
+          //    Indian pharmacy bills print MRP, Rate, Amount with 2 decimals (e.g. 816.59, 622.16, 86.24)
+          //    and Qty/GST with 0-1 decimals (e.g. 1.0, 2.0, 5.0). Blue pen checkmarks often turn into
+          //    stray digits ("1", "7", "/") so we separate 2-decimal prices and cross-check Qty = Amount / Rate.
+          // Restore OCR-damaged decimals ("816,59" -> "816.59", "816 59" -> "816.59")
+          const normalizedRight = rightStr
+            .replace(/(\d)[,·:;](\d{2})\b/g, '$1.$2')
+            .replace(/(\d{2,4})\s(\d{2})(?=\s|$)/g, '$1.$2');
+          const rawTokens = normalizedRight.match(/\d+(?:\.\d{1,2})?/g) || [];
+          const cleanTokens = rawTokens;
+          const prices2 = []; // 2-decimal currency tokens
+          const gstCandidates = [];
+          let firstQtyTok = null;
+
+          cleanTokens.forEach((tok) => {
+            const val = parseFloat(tok);
+            if (isNaN(val)) return;
+            if (/^\d+\.\d{2}$/.test(tok)) {
+              prices2.push(val);
+            } else {
+              if (firstQtyTok === null && val >= 1 && val <= 500 && !/^(5|12|18|28)\.0$/.test(tok)) {
+                firstQtyTok = Math.round(val);
+              }
+              if ([0, 5, 12, 18, 28].includes(val)) {
+                gstCandidates.push(val);
+              }
             }
+          });
+
+          let qty = 1, free = 0, mrp = 0, rate = 0, gst = 5, amount = 0;
+
+          if (prices2.length >= 3) {
+            // Take the last 3 currency values: [MRP, Rate, Amount]
+            const tail = prices2.slice(-3);
+            mrp = tail[0];
+            rate = tail[1];
+            amount = tail[2];
+            // If MRP < Rate (rare OCR swap on 1st price), pick the larger of the first two as MRP
+            // unless Amount confirms Rate is smaller
+            if (rate > mrp && amount > 0) {
+              const r1 = amount / mrp;
+              if (Math.abs(r1 - Math.round(r1)) < 0.05 && Math.round(r1) >= 1) {
+                const tmp = mrp; mrp = rate; rate = tmp;
+              }
+            }
+          } else if (prices2.length === 2) {
+            mrp = Math.max(prices2[0], prices2[1]);
+            rate = Math.min(prices2[0], prices2[1]);
+            amount = rate;
+          } else if (prices2.length === 1) {
+            mrp = prices2[0];
           }
 
-          // Find decimal prices (PTR / Rate / MRP / Amount)
-          const decNums = (cleaned.match(/\b\d{1,5}\.\d{2}\b/g) || []).map(Number).filter(n => n > 0 && n < 50000);
-          let mrp = 0;
-          if (decNums.length === 1) {
-            mrp = decNums[0];
-          } else if (decNums.length >= 2) {
-            // In Indian bills, MRP is usually one of the first decimal values (or smaller than line total)
-            const firstTwo = decNums.slice(0, 2);
-            mrp = Math.max(firstTwo[0], firstTwo[1]);
+          // Solve exact Qty using Amount / Rate when possible (immune to pen checkmarks!)
+          if (rate > 0 && amount > 0) {
+            const ratio = amount / rate;
+            const rounded = Math.round(ratio);
+            if (rounded >= 1 && rounded <= 1000 && Math.abs(ratio - rounded) < 0.08) {
+              qty = rounded;
+            } else if (firstQtyTok) {
+              qty = firstQtyTok;
+            }
+          } else if (firstQtyTok) {
+            qty = firstQtyTok;
           }
 
-          // Find likely quantity (small standalone integer not equal to pack/dosage)
-          let qty = 1;
-          const smallInts = (cleaned.replace(/\b\d+\.\d+\b/g, ' ').replace(/\b\d+(?:mg|ml|mcg|gm|g|s)\b/gi, ' ').match(/\b([1-9]\d{0,2})\b/g) || []).map(Number);
-          // Skip leading serial number if there is more than one integer
-          const qtyCandidates = smallInts.length > 1 ? smallInts.slice(1) : smallInts;
-          const saneQty = qtyCandidates.find(n => n >= 1 && n <= 200 && n !== 500 && n !== 650 && n !== 250 && n !== 100);
-          if (saneQty) qty = saneQty;
-
-          if (parsedDates.length > 0 || (batch && decNums.length > 0)) {
-            let namePart = batchIdx > 0
-              ? tokens.slice(0, batchIdx).join(' ')
-              : tokens.slice(0, Math.min(4, tokens.length)).join(' ');
-            // Strip leading serial numbers like "1", "01", "2."
-            namePart = namePart.replace(/^\d{1,2}[\.\)\s]+/, '').replace(/[^a-zA-Z0-9\s\-\+\.()\/]/g, ' ').replace(/\s+/g, ' ').trim();
-            if (namePart.length < 3) return;
-            const mfg = parsedDates.length >= 2 ? parsedDates[0] : addMonthsYM(-2);
-            const exp = parsedDates.length >= 2 ? parsedDates[1] : (parsedDates[0] || addMonthsYM(18));
-            rows.push({
-              name: namePart,
-              batch: batch || '',
-              mfg,
-              exp,
-              mrp: mrp || 0,
-              qty: qty || 1,
-              gst: 12
-            });
+          // Pick GST% from valid Indian GST slabs (prefer last match, closest to Amount)
+          if (gstCandidates.length > 0) {
+            gst = gstCandidates[gstCandidates.length - 1];
           }
+
+          rows.push({
+            mfgCo,
+            hsn,
+            name,
+            pack,
+            batch,
+            mfg: '',
+            exp: expYM,
+            qty,
+            free,
+            mrp,
+            rate,
+            gst,
+            amount: amount || (qty * rate)
+          });
         });
         return rows;
       }
@@ -1536,14 +1707,19 @@
           const url = URL.createObjectURL(file);
           img.onload = () => {
             try {
-              const maxW = 1800;
-              const scale = img.width > maxW ? (maxW / img.width) : (img.width < 900 ? 1.5 : 1);
+              // Upscale smaller phone photos to ~2600px wide so tiny dot-matrix digits & decimal dots stay crisp
+              const targetW = 2600;
+              let scale = 1;
+              if (img.width < 1600) scale = Math.min(2.5, targetW / Math.max(1, img.width));
+              else if (img.width > 3000) scale = 2800 / img.width;
               const w = Math.max(1, Math.round(img.width * scale));
               const h = Math.max(1, Math.round(img.height * scale));
               const canvas = document.createElement('canvas');
               canvas.width = w;
               canvas.height = h;
               const ctx = canvas.getContext('2d');
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(0, 0, w, h);
               ctx.drawImage(img, 0, 0, w, h);
@@ -1551,19 +1727,25 @@
               if (highContrast) {
                 const imgData = ctx.getImageData(0, 0, w, h);
                 const d = imgData.data;
-                // Compute brightness range for contrast stretch
+                // Sample brightness range (gentle stretch — avoids destroying tiny decimal dots!)
                 let min = 255, max = 0;
-                for (let i = 0; i < d.length; i += 16) {
+                for (let i = 0; i < d.length; i += 24) {
                   const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
                   if (g < min) min = g;
                   if (g > max) max = g;
                 }
-                const range = Math.max(30, max - min);
+                const range = Math.max(40, max - min);
                 for (let i = 0; i < d.length; i += 4) {
-                  let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                  // Stretch contrast and slightly brighten background
+                  const r = d[i], g0 = d[i + 1], b = d[i + 2];
+                  // Erase blue/violet pen checkmarks cleanly
+                  if (b > r + 24 && b > g0 + 10) {
+                    d[i] = d[i + 1] = d[i + 2] = 255;
+                    continue;
+                  }
+                  let g = 0.299 * r + 0.587 * g0 + 0.114 * b;
                   g = ((g - min) / range) * 255;
-                  g = g > 185 ? 255 : (g < 85 ? 0 : Math.max(0, Math.min(255, (g - 128) * 1.45 + 128)));
+                  // Soft S-curve contrast — keeps thin printed dots & small letters intact
+                  g = g > 215 ? 255 : Math.max(0, Math.min(255, (g - 135) * 1.35 + 125));
                   d[i] = d[i + 1] = d[i + 2] = g;
                 }
                 ctx.putImageData(imgData, 0, 0);
@@ -1593,6 +1775,150 @@
         return tesseractLoading;
       }
 
+      function fileToResizedJPEG(file) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            try {
+              const maxW = 1280;
+              const scale = img.width > maxW ? (maxW / img.width) : 1;
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+              const base64 = dataUrl.split(',')[1];
+              URL.revokeObjectURL(url);
+              resolve({ base64, mimeType: 'image/jpeg', preview: dataUrl });
+            } catch (e) {
+              URL.revokeObjectURL(url);
+              reject(e);
+            }
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image file.')); };
+          img.src = url;
+        });
+      }
+
+      async function getGeminiCandidateModels(apiKey) {
+        const defaults = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
+        try {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+          if (!r.ok) return defaults;
+          const j = await r.json();
+          const list = (j.models || [])
+            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+            .map(m => String(m.name || '').replace(/^models\//, ''))
+            .filter(n => /gemini/i.test(n) && !/embedding|imagen|tts|whisper|aqa/i.test(n));
+          if (!list.length) return defaults;
+          // Prefer flash models first (fast & great at invoice OCR)
+          list.sort((a, b) => {
+            const score = n => (/flash-latest/i.test(n) ? 1 : /flash/i.test(n) ? 2 : /pro/i.test(n) ? 3 : 4);
+            return score(a) - score(b);
+          });
+          // Put newest flash variants ahead while keeping defaults as backup
+          return Array.from(new Set([...list.slice(0, 6), ...defaults]));
+        } catch (e) {
+          return defaults;
+        }
+      }
+
+      async function scanBillWithGeminiAI(imgObj, apiKey) {
+        const prompt = `You are an expert Indian pharmacy wholesale invoice reader. Extract the purchase bill header and EVERY medicine line item accurately. Ignore handwritten blue pen checkmarks/ticks, store addresses, DL numbers, GST summary footers, and "Cust Expiry Date" notes.
+Return ONLY valid JSON matching this exact structure:
+{
+  "supplier": "string (agency/distributor name at top)",
+  "billNo": "string (invoice number like CN14268)",
+  "date": "YYYY-MM-DD or empty string",
+  "discount": number (invoice "Less Disc" amount, 0 if none),
+  "gstAmt": number (total invoice "Gst Amt" / CGST+SGST amount, 0 if none),
+  "rounding": number (invoice "Rounding" +/- amount, 0 if none),
+  "netPayable": number (final "NET PAYABLE" bill total),
+  "items": [
+    {
+      "mfgCo": "string (short company code like TOR, HET, or empty)",
+      "hsn": "string (HSN code like 21069099 or empty)",
+      "name": "string (exact medicine product name)",
+      "pack": "string (pack size like 10,S or 15GR or empty)",
+      "batch": "string (batch number, alphanumeric or numeric)",
+      "mfg": "YYYY-MM or empty string",
+      "exp": "YYYY-MM (convert MM/YY like 04/27 to 2027-04)",
+      "qty": number (integer quantity),
+      "free": number (free quantity, 0 if none),
+      "mrp": number (MRP per unit),
+      "rate": number (purchase rate / PTR per unit),
+      "gst": number (GST percentage like 5, 12, 18),
+      "amount": number (line taxable amount)
+    }
+  ]
+}`;
+        const cached = state.store.lastAiModel;
+        const statusEl = document.getElementById('ocr-status-text');
+        const discovered = cached ? [cached, 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest'] : await getGeminiCandidateModels(apiKey);
+        const candidates = Array.from(new Set(discovered)).slice(0, 5);
+        let lastErr = 'No compatible Gemini model found for this key.';
+        for (let idx = 0; idx < candidates.length; idx++) {
+          const model = candidates[idx];
+          if (statusEl) statusEl.textContent = idx === 0 ? `Reading bill fast (${model})...` : `Busy — trying ${model}...`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 14000);
+          let resp;
+          try {
+            resp = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: imgObj.mimeType, data: imgObj.base64 } }
+                  ]
+                }],
+                generationConfig: {
+                  temperature: 0,
+                  responseMimeType: 'application/json'
+                }
+              })
+            });
+          } catch (fetchErr) {
+            clearTimeout(timer);
+            lastErr = fetchErr.name === 'AbortError' ? `Timed out waiting for ${model}` : (fetchErr.message || 'Network error');
+            continue;
+          }
+          clearTimeout(timer);
+          if (!resp.ok) {
+            let errMsg = `AI scanner error (${resp.status}) on ${model}`;
+            try {
+              const errJson = await resp.json();
+              if (errJson && errJson.error && errJson.error.message) errMsg = errJson.error.message;
+            } catch (e) {}
+            lastErr = errMsg;
+            if (
+              resp.status === 404 || resp.status === 400 || resp.status === 429 ||
+              resp.status === 503 || resp.status === 500 ||
+              /not found|no longer available|deprecated|not supported|high demand|overloaded|unavailable|quota|try again/i.test(errMsg)
+            ) {
+              continue;
+            }
+            throw new Error(errMsg);
+          }
+          const data = await resp.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (!txt) { lastErr = `Empty response from ${model}`; continue; }
+          state.store.lastAiModel = model;
+          saveState();
+          const cleaned = txt.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          return JSON.parse(cleaned);
+        }
+        throw new Error(lastErr);
+      }
+
       async function handleOCRFile(file) {
         if (!file) return;
         const statusBox = document.getElementById('ocr-status-box');
@@ -1607,6 +1933,67 @@
 
         statusBox.classList.remove('hidden');
         spinner.classList.remove('hidden');
+        const apiKey = (state.store.geminiKey || '').trim();
+        if (apiKey && apiKey.length > 10) {
+          statusText.textContent = 'Reading bill with Gemini AI Vision...';
+          pct.textContent = '35%';
+          bar.style.width = '35%';
+          try {
+            const imgObj = await fileToResizedJPEG(file);
+            previewImg.src = imgObj.preview;
+            previewWrap.classList.remove('hidden');
+            pct.textContent = '60%';
+            bar.style.width = '60%';
+            const result = await scanBillWithGeminiAI(imgObj, apiKey);
+            rawText.value = JSON.stringify(result, null, 2);
+            spinner.classList.add('hidden');
+            pct.textContent = '100%';
+            bar.style.width = '100%';
+
+            if (result.supplier) document.getElementById('pur-supplier').value = String(result.supplier).trim();
+            if (result.billNo) document.getElementById('pur-billno').value = String(result.billNo).trim();
+            if (result.date && /^\d{4}-\d{2}-\d{2}$/.test(result.date)) document.getElementById('pur-date').value = result.date;
+            if (result.discount !== undefined) document.getElementById('pur-disc').value = (Number(result.discount) || 0).toFixed(2);
+            if (result.gstAmt !== undefined) document.getElementById('pur-gst-amt').value = (Number(result.gstAmt) || 0).toFixed(2);
+            if (result.rounding !== undefined) document.getElementById('pur-rounding').value = (Number(result.rounding) || 0).toFixed(2);
+
+            const aiItems = Array.isArray(result.items) ? result.items.map(it => ({
+              mfgCo: String(it.mfgCo || '').toUpperCase(),
+              hsn: String(it.hsn || ''),
+              name: String(it.name || '').trim(),
+              pack: String(it.pack || ''),
+              batch: String(it.batch || '').toUpperCase(),
+              mfg: String(it.mfg || ''),
+              exp: String(it.exp || ''),
+              qty: Number(it.qty) || 1,
+              free: Number(it.free) || 0,
+              mrp: Number(it.mrp) || 0,
+              rate: Number(it.rate) || 0,
+              gst: Number(it.gst) || 5,
+              amount: Number(it.amount) || ((Number(it.qty) || 1) * (Number(it.rate) || 0))
+            })).filter(it => it.name) : [];
+
+            if (aiItems.length > 0) {
+              stagedPurchaseRows.push(...aiItems);
+              statusText.textContent = `AI scan complete! Read ${aiItems.length} item(s) accurately. Verify below & save.`;
+              showToast(`AI read ${aiItems.length} medicine(s) accurately!`);
+            } else {
+              statusText.textContent = 'AI scan completed, but no medicine rows were found. Check the photo clarity.';
+              showToast('No items detected in bill photo', 'warning');
+            }
+            renderPurchase();
+            refreshIcons();
+            return;
+          } catch (err) {
+            spinner.classList.add('hidden');
+            pct.textContent = '0%';
+            bar.style.width = '0%';
+            statusText.textContent = 'AI scan failed: ' + (err.message || 'Check your API key & internet.');
+            showToast('AI scan failed — check your Gemini key', 'error');
+            return;
+          }
+        }
+
         statusText.textContent = 'Enhancing bill photo for clearer reading...';
         pct.textContent = '8%';
         bar.style.width = '8%';
@@ -1632,7 +2019,8 @@
           // PSM 6 keeps each horizontal table row together instead of scrambling columns
           await worker.setParameters({
             tessedit_pageseg_mode: '6',
-            preserve_interword_spaces: '1'
+            preserve_interword_spaces: '1',
+            user_defined_dpi: '300'
           });
           const res = await worker.recognize(processed.src);
           await worker.terminate();
@@ -1642,6 +2030,11 @@
           spinner.classList.add('hidden');
           pct.textContent = '100%';
           bar.style.width = '100%';
+
+          const hdr = extractInvoiceHeader(text);
+          if (hdr.supplier) document.getElementById('pur-supplier').value = hdr.supplier;
+          if (hdr.billNo) document.getElementById('pur-billno').value = hdr.billNo;
+          if (hdr.date) document.getElementById('pur-date').value = hdr.date;
 
           const parsed = parseCSVOrLines(text);
           if (parsed.length > 0) {
@@ -1952,6 +2345,7 @@
         document.getElementById('set-phone').value = state.store.phone || '';
         document.getElementById('set-dl').value = state.store.dl || '';
         document.getElementById('set-gstin').value = state.store.gstin || '';
+        document.getElementById('set-gemini-key').value = state.store.geminiKey || '';
         openModal('modal-settings');
       }
 
@@ -2103,16 +2497,40 @@
         const idx = parseInt(el.dataset.purIdx, 10);
         const field = el.dataset.purField;
         if (!stagedPurchaseRows[idx]) return;
-        stagedPurchaseRows[idx][field] = (field === 'mrp' || field === 'qty' || field === 'gst')
-          ? parseFloat(el.value) || 0
-          : el.value;
-        let units = 0, mrpVal = 0;
+        const numFields = ['mrp', 'rate', 'qty', 'free', 'gst', 'amount'];
+        stagedPurchaseRows[idx][field] = numFields.includes(field) ? (parseFloat(el.value) || 0) : el.value;
+        if (field === 'qty' || field === 'rate') {
+          stagedPurchaseRows[idx].amount = (Number(stagedPurchaseRows[idx].qty) || 0) * (Number(stagedPurchaseRows[idx].rate) || 0);
+          const amtEl = document.querySelector(`[data-pur-idx="${idx}"][data-pur-field="amount"]`);
+          if (amtEl) amtEl.value = stagedPurchaseRows[idx].amount.toFixed(2);
+        }
+        let units = 0, mrpVal = 0, billAmt = 0;
         stagedPurchaseRows.forEach(r => {
-          units += Number(r.qty) || 0;
-          mrpVal += (Number(r.qty) || 0) * (Number(r.mrp) || 0);
+          const q = Number(r.qty) || 0;
+          const fr = Number(r.free) || 0;
+          units += q + fr;
+          mrpVal += (q + fr) * (Number(r.mrp) || 0);
+          billAmt += Number(r.amount) || (q * (Number(r.rate) || 0));
         });
+        const disc = parseFloat(document.getElementById('pur-disc').value) || 0;
+        const gstTot = parseFloat(document.getElementById('pur-gst-amt').value) || 0;
+        const roundAmt = parseFloat(document.getElementById('pur-rounding').value) || 0;
         document.getElementById('pur-total-units').textContent = units;
+        document.getElementById('pur-total-amt').textContent = fmtINR(billAmt);
         document.getElementById('pur-total-mrp').textContent = fmtINR(mrpVal);
+        document.getElementById('pur-net-payable').textContent = fmtINR(billAmt - disc + gstTot + roundAmt);
+      });
+      ['pur-disc', 'pur-gst-amt', 'pur-rounding'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+          let billAmt = 0;
+          stagedPurchaseRows.forEach(r => {
+            billAmt += Number(r.amount) || ((Number(r.qty) || 0) * (Number(r.rate) || 0));
+          });
+          const disc = parseFloat(document.getElementById('pur-disc').value) || 0;
+          const gstTot = parseFloat(document.getElementById('pur-gst-amt').value) || 0;
+          const roundAmt = parseFloat(document.getElementById('pur-rounding').value) || 0;
+          document.getElementById('pur-net-payable').textContent = fmtINR(billAmt - disc + gstTot + roundAmt);
+        });
       });
 
       // Header & quick buttons
@@ -2192,16 +2610,20 @@
       });
 
       document.getElementById('btn-load-sample-scan').addEventListener('click', () => {
-        document.getElementById('pur-supplier').value = 'Sri Venkateswara Pharma Dist.';
-        document.getElementById('pur-billno').value = 'SVP-2026-884';
+        document.getElementById('pur-supplier').value = 'RAJESH MEDICAL AGENCIES';
+        document.getElementById('pur-billno').value = 'CN14268';
+        document.getElementById('pur-date').value = '2026-12-28';
+        document.getElementById('pur-disc').value = '30.68';
+        document.getElementById('pur-gst-amt').value = '38.84';
+        document.getElementById('pur-rounding').value = '0.39';
         stagedPurchaseRows.push(
-          { name: 'Dolo 650mg Tablet (15s)', batch: 'DL4091A', mfg: addMonthsYM(-1), exp: addMonthsYM(20), mrp: 34.50, qty: 30, gst: 12 },
-          { name: 'Cetrizine 10mg Strip (10s)', batch: 'CT5102', mfg: addMonthsYM(-1), exp: addMonthsYM(22), mrp: 21.00, qty: 40, gst: 12 },
-          { name: 'Montair LC Tablet (15s)', batch: 'ML7781', mfg: addMonthsYM(-2), exp: addMonthsYM(18), mrp: 238.00, qty: 12, gst: 12 }
+          { mfgCo: 'TOR', hsn: '21069099', name: 'SHELCAL JOINT NEW', pack: '10,S', batch: 'SHE5T15', mfg: '', exp: '2027-04', qty: 1, free: 0, mrp: 816.59, rate: 622.16, gst: 5, amount: 622.16 },
+          { mfgCo: 'HET', hsn: '30049042', name: 'METHORA 10 TAB', pack: '4,S', batch: 'AT26345A', mfg: '', exp: '2028-06', qty: 2, free: 0, mrp: 56.60, rate: 43.12, gst: 5, amount: 86.24 },
+          { mfgCo: '', hsn: '30049099', name: 'CLOBEN G OINT', pack: '15GR', batch: '26050668', mfg: '', exp: '2028-08', qty: 1, free: 0, mrp: 130.00, rate: 99.05, gst: 5, amount: 99.05 }
         );
         renderPurchase();
         refreshIcons();
-        showToast('Sample scanned bill loaded — review & save to stock');
+        showToast('Sample bill loaded with all slots — review & save to stock');
       });
 
       document.getElementById('btn-parse-paste').addEventListener('click', () => {
@@ -2257,6 +2679,9 @@
 
       document.getElementById('btn-clear-pur-rows').addEventListener('click', () => {
         stagedPurchaseRows = [];
+        document.getElementById('pur-disc').value = '0';
+        document.getElementById('pur-gst-amt').value = '0';
+        document.getElementById('pur-rounding').value = '0';
         renderPurchase();
       });
 
@@ -2273,7 +2698,7 @@
         let totalMrp = 0;
         valid.forEach(r => {
           const batchUpper = r.batch.trim().toUpperCase();
-          const qty = parseInt(r.qty, 10) || 0;
+          const qty = (parseInt(r.qty, 10) || 0) + (parseInt(r.free, 10) || 0);
           const mrp = parseFloat(r.mrp) || 0;
           totalUnits += qty;
           totalMrp += qty * mrp;
@@ -2298,22 +2723,39 @@
               mrp,
               qty,
               minQty: 10,
-              gst: parseInt(r.gst, 10) || 12,
+              gst: parseFloat(r.gst) || 5,
+              mfgCo: (r.mfgCo || '').trim().toUpperCase(),
+              hsn: (r.hsn || '').trim(),
+              pack: (r.pack || '').trim(),
+              rate: parseFloat(r.rate) || 0,
               rack: '',
               supplier
             });
           }
         });
 
+        const purSub = valid.reduce((sum, r) => sum + (Number(r.amount) || ((Number(r.qty) || 0) * (Number(r.rate) || 0))), 0);
+        const purDisc = parseFloat(document.getElementById('pur-disc').value) || 0;
+        const purGst = parseFloat(document.getElementById('pur-gst-amt').value) || 0;
+        const purRound = parseFloat(document.getElementById('pur-rounding').value) || 0;
+        const purNet = purSub - purDisc + purGst + purRound;
         state.purchases.unshift({
           billNo,
           date,
           supplier,
           itemCount: valid.length,
           totalUnits,
-          totalMrp,
-          items: valid.map(r => ({ name: r.name, batch: r.batch.toUpperCase(), qty: r.qty, mrp: r.mrp }))
+          totalMrp: purNet > 0 ? purNet : totalMrp,
+          subTotal: purSub,
+          discount: purDisc,
+          gstAmt: purGst,
+          rounding: purRound,
+          netPayable: purNet,
+          items: valid.map(r => ({ name: r.name, batch: r.batch.toUpperCase(), qty: r.qty, mrp: r.mrp, rate: r.rate }))
         });
+        document.getElementById('pur-disc').value = '0';
+        document.getElementById('pur-gst-amt').value = '0';
+        document.getElementById('pur-rounding').value = '0';
 
         stagedPurchaseRows = [];
         document.getElementById('pur-billno').value = '';
@@ -2413,6 +2855,7 @@
         state.store.phone = document.getElementById('set-phone').value.trim();
         state.store.dl = document.getElementById('set-dl').value.trim();
         state.store.gstin = document.getElementById('set-gstin').value.trim().toUpperCase();
+        state.store.geminiKey = document.getElementById('set-gemini-key').value.trim();
         saveState();
         closeModal('modal-settings');
         renderAll();
