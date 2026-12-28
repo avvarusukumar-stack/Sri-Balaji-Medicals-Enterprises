@@ -348,14 +348,31 @@
           <!-- Tab: Scan Photo (OCR) -->
           <div id="pur-panel-scan" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label for="ocr-file-input" class="flex flex-col items-center justify-center border-2 border-dashed border-brand-200 bg-brand-50/40 hover:bg-brand-50 rounded-2xl p-6 cursor-pointer transition-colors text-center">
-                <div class="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center mb-3">
-                  <i data-lucide="camera" class="w-6 h-6"></i>
+              <div class="flex flex-col justify-between border-2 border-dashed border-brand-200 bg-brand-50/40 rounded-2xl p-5 text-center gap-3">
+                <div>
+                  <div class="w-11 h-11 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center mx-auto mb-2">
+                    <i data-lucide="scan-line" class="w-5 h-5"></i>
+                  </div>
+                  <p class="text-sm font-semibold text-slate-900">Scan Wholesale Purchase Bill</p>
+                  <p class="text-xs text-slate-500 mt-0.5">Take a clear, flat photo in good light</p>
                 </div>
-                <p class="text-sm font-semibold text-slate-900">Tap to Take Photo or Upload Bill</p>
-                <p class="text-xs text-slate-500 mt-1">Works with phone camera, JPG, or PNG wholesale bills</p>
-                <input type="file" id="ocr-file-input" accept="image/*" capture="environment" class="hidden">
-              </label>
+                <div class="grid grid-cols-2 gap-2">
+                  <label for="ocr-file-input" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-brand-700 text-white text-xs font-semibold hover:bg-brand-800 cursor-pointer shadow-sm">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    <span>Take Photo</span>
+                    <input type="file" id="ocr-file-input" accept="image/*" capture="environment" class="hidden">
+                  </label>
+                  <label for="ocr-gallery-input" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border border-brand-200 text-brand-800 text-xs font-semibold hover:bg-brand-50 cursor-pointer">
+                    <i data-lucide="image" class="w-4 h-4"></i>
+                    <span>Gallery</span>
+                    <input type="file" id="ocr-gallery-input" accept="image/*" class="hidden">
+                  </label>
+                </div>
+                <label class="inline-flex items-center justify-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
+                  <input type="checkbox" id="ocr-high-contrast" checked class="rounded border-slate-300 text-brand-700 focus:ring-brand-500">
+                  <span>Auto-enhance clarity (recommended for paper bills)</span>
+                </label>
+              </div>
 
               <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 flex flex-col justify-between">
                 <div>
@@ -1387,70 +1404,180 @@
         document.getElementById('btn-commit-purchase').disabled = false;
       }
 
-      // Smart OCR / text line parser
+      // Smart OCR / text line parser (tuned for Indian pharmacy bills)
+      const MONTH_MAP = {
+        jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+        jul: '07', aug: '08', sep: '09', sept: '09', oct: '10', nov: '11', dec: '12'
+      };
+
       function parseDateToken(tok) {
         if (!tok) return '';
         tok = tok.trim();
         if (/^\d{4}-\d{2}$/.test(tok)) return tok;
-        // MM/YYYY or MM/YY or MM-YYYY or MM-YY
-        let m = tok.match(/^(\d{1,2})[\/\-](\d{2,4})$/);
+        // MM/YYYY, MM/YY, MM-YYYY, MM-YY
+        let m = tok.match(/^(\d{1,2})[\/\-.](\d{2,4})$/);
         if (m) {
-          let mm = String(parseInt(m[1], 10)).padStart(2, '0');
+          let mm = parseInt(m[1], 10);
           let yy = m[2].length === 2 ? `20${m[2]}` : m[2];
-          if (parseInt(mm, 10) >= 1 && parseInt(mm, 10) <= 12) return `${yy}-${mm}`;
+          if (mm >= 1 && mm <= 12 && parseInt(yy, 10) >= 2020 && parseInt(yy, 10) <= 2040) {
+            return `${yy}-${String(mm).padStart(2, '0')}`;
+          }
+        }
+        // OCT-27, OCT 2027, OCT27
+        m = tok.match(/^([A-Za-z]{3,4})[\s\/\-]*(\d{2,4})$/);
+        if (m) {
+          const mm = MONTH_MAP[m[1].toLowerCase()];
+          let yy = m[2].length === 2 ? `20${m[2]}` : m[2];
+          if (mm && parseInt(yy, 10) >= 2020 && parseInt(yy, 10) <= 2040) {
+            return `${yy}-${mm}`;
+          }
         }
         return '';
       }
 
       function parseCSVOrLines(raw) {
-        const lines = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const lines = String(raw || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
         const rows = [];
+        const skipRe = /^(gstin|dl\.?\s*no|drug\s*lic|phone|ph:|mob:|tel:|invoice|bill\s*(no|date)|tax\s*invoice|cash\s*memo|sub\s*total|grand\s*total|net\s*total|total\s*(amt|amount|qty)?|round\s*off|cgst|sgst|igst|bank|ifsc|upi|thank|signature|authorised|subject\s*to|terms|page\s*\d)/i;
+        const headerRe = /(particular|description|product|medicine|item).*(batch|exp|mrp|qty)/i;
+        const dateRe = /\b(?:(?:0?[1-9]|1[0-2])[\/\-](?:20[2-3]\d|[2-3]\d)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[\s\/\-]*(?:20[2-3]\d|[2-3]\d))\b/gi;
+
         lines.forEach(line => {
-          // Skip header-like lines
-          if (/^(medicine|item|product|name)\b/i.test(line) && /batch/i.test(line) && /mrp/i.test(line)) return;
-          if (line.includes(',')) {
+          if (line.length < 5) return;
+          if (skipRe.test(line) || headerRe.test(line)) return;
+
+          // CSV line format
+          if (line.includes(',') && line.split(',').length >= 3) {
             const cols = line.split(',').map(c => c.trim());
-            if (cols.length >= 2) {
-              rows.push({
-                name: cols[0] || '',
-                batch: (cols[1] || '').toUpperCase(),
-                mfg: parseDateToken(cols[2]) || addMonthsYM(-2),
-                exp: parseDateToken(cols[3]) || addMonthsYM(18),
-                mrp: parseFloat(cols[4]) || 0,
-                qty: parseInt(cols[5], 10) || 1,
-                gst: parseInt(cols[6], 10) || 12
-              });
-            }
+            if (/^(medicine|item|product|name)\b/i.test(cols[0]) && /batch/i.test(cols[1] || '')) return;
+            rows.push({
+              name: cols[0] || '',
+              batch: (cols[1] || '').toUpperCase(),
+              mfg: parseDateToken(cols[2]) || addMonthsYM(-2),
+              exp: parseDateToken(cols[3]) || addMonthsYM(18),
+              mrp: parseFloat(cols[4]) || 0,
+              qty: parseInt(cols[5], 10) || 1,
+              gst: parseInt(cols[6], 10) || 12
+            });
             return;
           }
-          // Free-text OCR line heuristic: find dates (MM/YY or MM/YYYY), MRP, Qty, Batch
-          const dates = line.match(/\b(0?[1-9]|1[0-2])[\/\-](20\d{2}|\d{2})\b/g) || [];
-          const nums = line.match(/\b\d+(?:\.\d{1,2})?\b/g) || [];
-          const batchMatch = line.match(/\b([A-Z]{1,4}\d{2,}[A-Z0-9]*)\b/i);
-          if (dates.length > 0 || (batchMatch && nums.length >= 2)) {
-            let namePart = line.split(/\b([A-Z]{1,4}\d{2,}[A-Z0-9]*)\b/i)[0] || line;
-            namePart = namePart.replace(/[^a-zA-Z0-9\s\-\+\.()]/g, ' ').trim();
-            if (namePart.length < 3) namePart = line.slice(0, 24).trim();
-            const parsedDates = dates.map(parseDateToken).filter(Boolean);
+
+          // Free-text OCR invoice row
+          const dateHits = line.match(dateRe) || [];
+          const parsedDates = dateHits.map(parseDateToken).filter(Boolean);
+          const strippedDates = line.replace(dateRe, ' ');
+
+          // Remove common 4-8 digit HSN codes so they aren't confused with qty/batch
+          const cleaned = strippedDates.replace(/\b300[0-9]{1,5}\b/g, ' ').replace(/\b\d{6,8}\b/g, ' ');
+
+          // Find alphanumeric batch number (must contain at least 1 letter and 2 digits, excluding common units like 500mg, 10ml, 15s, 20g)
+          const unitRe = /^(\d+(?:mg|ml|mcg|gm|g|kg|tab|tabs|cap|caps|s|iu))$/i;
+          const tokens = cleaned.replace(/[|:,;]+/g, ' ').split(/\s+/).filter(Boolean);
+          let batch = '';
+          let batchIdx = -1;
+          for (let i = 0; i < tokens.length; i++) {
+            const t = tokens[i].replace(/[^A-Za-z0-9]/g, '');
+            if (t.length >= 4 && t.length <= 14 && /[A-Za-z]/.test(t) && /\d{2,}/.test(t) && !unitRe.test(t) && !/^(tab|cap|syr|inj|gel|crm|drp|oint|strip|pack|bottle)/i.test(t)) {
+              // Skip if it looks like the first word right after a serial number unless it has uppercase/digits mix typical of batches
+              if (i === 0 && /^[A-Za-z]+\d+$/.test(t) && t.length < 5) continue;
+              batch = t.toUpperCase();
+              batchIdx = i;
+              // Prefer a batch token that sits after the medicine name
+              if (i >= 1) break;
+            }
+          }
+
+          // Find decimal prices (PTR / Rate / MRP / Amount)
+          const decNums = (cleaned.match(/\b\d{1,5}\.\d{2}\b/g) || []).map(Number).filter(n => n > 0 && n < 50000);
+          let mrp = 0;
+          if (decNums.length === 1) {
+            mrp = decNums[0];
+          } else if (decNums.length >= 2) {
+            // In Indian bills, MRP is usually one of the first decimal values (or smaller than line total)
+            const firstTwo = decNums.slice(0, 2);
+            mrp = Math.max(firstTwo[0], firstTwo[1]);
+          }
+
+          // Find likely quantity (small standalone integer not equal to pack/dosage)
+          let qty = 1;
+          const smallInts = (cleaned.replace(/\b\d+\.\d+\b/g, ' ').replace(/\b\d+(?:mg|ml|mcg|gm|g|s)\b/gi, ' ').match(/\b([1-9]\d{0,2})\b/g) || []).map(Number);
+          // Skip leading serial number if there is more than one integer
+          const qtyCandidates = smallInts.length > 1 ? smallInts.slice(1) : smallInts;
+          const saneQty = qtyCandidates.find(n => n >= 1 && n <= 200 && n !== 500 && n !== 650 && n !== 250 && n !== 100);
+          if (saneQty) qty = saneQty;
+
+          if (parsedDates.length > 0 || (batch && decNums.length > 0)) {
+            let namePart = batchIdx > 0
+              ? tokens.slice(0, batchIdx).join(' ')
+              : tokens.slice(0, Math.min(4, tokens.length)).join(' ');
+            // Strip leading serial numbers like "1", "01", "2."
+            namePart = namePart.replace(/^\d{1,2}[\.\)\s]+/, '').replace(/[^a-zA-Z0-9\s\-\+\.()\/]/g, ' ').replace(/\s+/g, ' ').trim();
+            if (namePart.length < 3) return;
             const mfg = parsedDates.length >= 2 ? parsedDates[0] : addMonthsYM(-2);
             const exp = parsedDates.length >= 2 ? parsedDates[1] : (parsedDates[0] || addMonthsYM(18));
-            // Guess MRP as decimal or larger number, qty as small integer
-            const decimalMatch = line.match(/\b(\d{1,4}\.\d{2})\b/);
-            const mrp = decimalMatch ? parseFloat(decimalMatch[1]) : 0;
-            const intMatches = line.match(/\b([1-9]\d{0,2})\b/g) || [];
-            const qty = intMatches.length ? parseInt(intMatches[intMatches.length - 1], 10) : 1;
             rows.push({
               name: namePart,
-              batch: batchMatch ? batchMatch[1].toUpperCase() : '',
+              batch: batch || '',
               mfg,
               exp,
-              mrp: mrp || 50,
-              qty: qty > 0 && qty < 500 ? qty : 10,
+              mrp: mrp || 0,
+              qty: qty || 1,
               gst: 12
             });
           }
         });
         return rows;
+      }
+
+      // Preprocess bill photo (resize, grayscale, contrast stretch) for much better OCR accuracy
+      function preprocessBillImage(file, highContrast) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            try {
+              const maxW = 1800;
+              const scale = img.width > maxW ? (maxW / img.width) : (img.width < 900 ? 1.5 : 1);
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+
+              if (highContrast) {
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const d = imgData.data;
+                // Compute brightness range for contrast stretch
+                let min = 255, max = 0;
+                for (let i = 0; i < d.length; i += 16) {
+                  const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                  if (g < min) min = g;
+                  if (g > max) max = g;
+                }
+                const range = Math.max(30, max - min);
+                for (let i = 0; i < d.length; i += 4) {
+                  let g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                  // Stretch contrast and slightly brighten background
+                  g = ((g - min) / range) * 255;
+                  g = g > 185 ? 255 : (g < 85 ? 0 : Math.max(0, Math.min(255, (g - 128) * 1.45 + 128)));
+                  d[i] = d[i + 1] = d[i + 2] = g;
+                }
+                ctx.putImageData(imgData, 0, 0);
+              }
+              const dataUrl = canvas.toDataURL('image/png');
+              URL.revokeObjectURL(url);
+              resolve({ src: dataUrl, preview: dataUrl });
+            } catch (e) {
+              resolve({ src: file, preview: url });
+            }
+          };
+          img.onerror = () => resolve({ src: file, preview: url });
+          img.src = url;
+        });
       }
 
       function loadTesseract() {
@@ -1460,7 +1587,7 @@
           const s = document.createElement('script');
           s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
           s.onload = () => resolve(window.Tesseract);
-          s.onerror = () => reject(new Error('Could not load OCR scanner. Please check internet or use Paste/CSV.'));
+          s.onerror = () => reject(new Error('Could not load OCR scanner. Check internet connection or use Paste/CSV.'));
           document.head.appendChild(s);
         });
         return tesseractLoading;
@@ -1476,44 +1603,54 @@
         const previewWrap = document.getElementById('ocr-preview-wrap');
         const previewImg = document.getElementById('ocr-preview-img');
         const rawText = document.getElementById('ocr-raw-text');
+        const highContrast = document.getElementById('ocr-high-contrast').checked;
 
         statusBox.classList.remove('hidden');
         spinner.classList.remove('hidden');
-        statusText.textContent = 'Preparing bill image scanner...';
-        pct.textContent = '5%';
-        bar.style.width = '5%';
+        statusText.textContent = 'Enhancing bill photo for clearer reading...';
+        pct.textContent = '8%';
+        bar.style.width = '8%';
 
-        const url = URL.createObjectURL(file);
-        previewImg.src = url;
+        const processed = await preprocessBillImage(file, highContrast);
+        previewImg.src = processed.preview;
         previewWrap.classList.remove('hidden');
 
         try {
           const Tesseract = await loadTesseract();
-          const res = await Tesseract.recognize(file, 'eng', {
+          const worker = await Tesseract.createWorker('eng', 1, {
             logger: m => {
               if (m.status === 'recognizing text') {
-                const p = Math.round((m.progress || 0) * 100);
-                statusText.textContent = 'Scanning bill text...';
+                const p = Math.max(15, Math.round((m.progress || 0) * 100));
+                statusText.textContent = 'Reading medicine rows from bill...';
                 pct.textContent = `${p}%`;
                 bar.style.width = `${p}%`;
               } else if (m.status) {
-                statusText.textContent = m.status.charAt(0).toUpperCase() + m.status.slice(1) + '...';
+                statusText.textContent = 'Loading scanner engine...';
               }
             }
           });
+          // PSM 6 keeps each horizontal table row together instead of scrambling columns
+          await worker.setParameters({
+            tessedit_pageseg_mode: '6',
+            preserve_interword_spaces: '1'
+          });
+          const res = await worker.recognize(processed.src);
+          await worker.terminate();
+
           const text = (res.data && res.data.text) ? res.data.text.trim() : '';
           rawText.value = text;
           spinner.classList.add('hidden');
           pct.textContent = '100%';
           bar.style.width = '100%';
+
           const parsed = parseCSVOrLines(text);
           if (parsed.length > 0) {
             stagedPurchaseRows.push(...parsed);
-            statusText.textContent = `Scan complete — extracted ${parsed.length} item(s). Please verify below.`;
+            statusText.textContent = `Done! Found ${parsed.length} item(s). Check Batch/Exp/MRP/Qty below before saving.`;
             showToast(`Added ${parsed.length} scanned items for review`);
           } else {
-            statusText.textContent = 'Scan finished. Review the raw text or add missing rows manually below.';
-            showToast('Text extracted — click Parse Text to Rows after tweaking', 'warning');
+            statusText.textContent = 'Text scanned! No complete rows matched automatically — check Raw Text or try turning Auto-enhance off.';
+            showToast('Review raw text or adjust photo angle/lighting', 'warning');
           }
           renderPurchase();
           refreshIcons();
@@ -2037,6 +2174,11 @@
       // Purchase Scanner & Parsing
       document.getElementById('ocr-file-input').addEventListener('change', (e) => {
         if (e.target.files && e.target.files[0]) handleOCRFile(e.target.files[0]);
+        e.target.value = '';
+      });
+      document.getElementById('ocr-gallery-input').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleOCRFile(e.target.files[0]);
+        e.target.value = '';
       });
 
       document.getElementById('btn-reparse-ocr').addEventListener('click', () => {
