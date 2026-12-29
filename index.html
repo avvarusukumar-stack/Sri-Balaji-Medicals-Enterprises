@@ -2144,10 +2144,16 @@ Return ONLY valid JSON matching this exact structure:
         let lastErr = 'No compatible Gemini model found for this key.';
         for (let idx = 0; idx < candidates.length; idx++) {
           const model = candidates[idx];
-          if (statusEl) statusEl.textContent = idx === 0 ? `Reading bill fast (${model})...` : `Busy — trying ${model}...`;
+          const startTs = Date.now();
+          if (statusEl) statusEl.textContent = idx === 0 ? `Reading bill (${model})... large bills take 15-30s` : `Busy — trying ${model}...`;
+          const tick = setInterval(() => {
+            if (!statusEl) return;
+            const secs = Math.floor((Date.now() - startTs) / 1000);
+            statusEl.textContent = `Reading bill (${model}) — ${secs}s...`;
+          }, 1000);
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 14000);
+          const timer = setTimeout(() => controller.abort(), 50000);
           let resp;
           try {
             resp = await fetch(url, {
@@ -2168,11 +2174,11 @@ Return ONLY valid JSON matching this exact structure:
               })
             });
           } catch (fetchErr) {
-            clearTimeout(timer);
+            clearTimeout(timer); clearInterval(tick);
             lastErr = fetchErr.name === 'AbortError' ? `Timed out waiting for ${model}` : (fetchErr.message || 'Network error');
             continue;
           }
-          clearTimeout(timer);
+          clearTimeout(timer); clearInterval(tick);
           if (!resp.ok) {
             let errMsg = `AI scanner error (${resp.status}) on ${model}`;
             try {
