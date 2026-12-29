@@ -1230,11 +1230,11 @@
         }
       }
 
-      function connectLiveSync() {
+      function connectLiveSync(skipInitialPull) {
         if (syncSource) { try { syncSource.close(); } catch (e) {} syncSource = null; }
         const base = (deviceMeta.syncUrl || '').replace(/\/+$/, '');
         if (!base) { setSyncUI('local', 'Local'); return; }
-        pullFromCloud(false);
+        if (!skipInitialPull) pullFromCloud(false);
         try {
           syncSource = new EventSource(`${base}/sbm_data.json`);
           syncSource.addEventListener('put', (e) => {
@@ -2984,10 +2984,19 @@ Return ONLY valid JSON matching this exact structure:
         else { openSettings(); showToast('Add your Firebase Sync URL to sync live across devices'); }
       });
       document.getElementById('btn-sync-push').addEventListener('click', () => {
+        state.store.name = document.getElementById('set-name').value.trim() || 'Sri Balaji Medicals';
+        state.store.address = document.getElementById('set-address').value.trim();
+        state.store.phone = document.getElementById('set-phone').value.trim();
+        state.store.dl = document.getElementById('set-dl').value.trim();
+        state.store.gstin = document.getElementById('set-gstin').value.trim().toUpperCase();
+        state.store.geminiKey = document.getElementById('set-gemini-key').value.trim();
         deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
         deviceMeta.deviceName = document.getElementById('set-device-name').value.trim() || 'Store Device';
         saveDeviceMeta(deviceMeta);
+        state.updatedAt = Date.now();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         pushToCloud(true);
+        renderAll();
       });
       document.getElementById('btn-sync-pull').addEventListener('click', () => {
         deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
@@ -3412,8 +3421,12 @@ Return ONLY valid JSON matching this exact structure:
         deviceMeta.deviceName = document.getElementById('set-device-name').value.trim() || 'Store Device';
         deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
         saveDeviceMeta(deviceMeta);
-        connectLiveSync();
         saveState();
+        if (deviceMeta.syncUrl) {
+          pushToCloud(false).then(() => connectLiveSync(true));
+        } else {
+          connectLiveSync(true);
+        }
         closeModal('modal-settings');
         renderAll();
         showToast('Store details saved');
