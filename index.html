@@ -75,6 +75,7 @@
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
+    .perf-row { content-visibility: auto; contain-intrinsic-size: 64px; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col md:flex-row">
@@ -113,6 +114,11 @@
         <i data-lucide="bell-ring" class="w-4 h-4 shrink-0"></i>
         <span>Alerts</span>
         <span id="sidebar-alert-badge" class="ml-auto hidden text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">0</span>
+      </button>
+      <button type="button" data-nav="credits" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
+        <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+        <span>Credit Customers</span>
+        <span id="sidebar-credit-badge" class="ml-auto hidden text-xs font-semibold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">0</span>
       </button>
       <button type="button" data-nav="history" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
         <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
@@ -155,6 +161,10 @@
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">New Bill</span>
           <span class="sm:hidden">Bill</span>
+        </button>
+        <button type="button" id="btn-sync-status" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition-colors" title="Live Cloud Sync Status">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="sync-label" class="hidden sm:inline">Local</span>
         </button>
         <button type="button" id="btn-header-alerts" class="relative p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors" aria-label="View alerts">
           <i data-lucide="bell" class="w-5 h-5"></i>
@@ -583,7 +593,7 @@
                 <div class="grid grid-cols-2 gap-2.5">
                   <div>
                     <label for="cust-name" class="block text-[11px] font-medium text-slate-600 mb-1">Customer Name</label>
-                    <input type="text" id="cust-name" placeholder="Walk-in Customer" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+                    <input type="text" id="cust-name" list="cust-datalist" placeholder="Walk-in Customer" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/30"><datalist id="cust-datalist"></datalist>
                   </div>
                   <div>
                     <label for="cust-phone" class="block text-[11px] font-medium text-slate-600 mb-1">Phone (optional)</label>
@@ -601,6 +611,7 @@
                       <option value="UPI">UPI / PhonePe / GPay</option>
                       <option value="Cash">Cash</option>
                       <option value="Card">Card</option>
+                      <option value="Credit">Credit / Udhaar</option>
                     </select>
                   </div>
                 </div>
@@ -681,6 +692,37 @@
         </div>
       </section>
 
+      <!-- 5b. CREDIT CUSTOMERS & MEDICINE HISTORY VIEW -->
+      <section id="view-credits" class="hidden space-y-4 fade-in">
+        <div class="grid grid-cols-3 gap-2.5 md:gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4 shadow-sm">
+            <span class="text-[11px] font-medium text-slate-500 block">Pending Udhaar</span>
+            <p id="cred-kpi-pending" class="text-lg md:text-2xl font-bold text-rose-600 mt-0.5">₹0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4 shadow-sm">
+            <span class="text-[11px] font-medium text-slate-500 block">Customers</span>
+            <p id="cred-kpi-count" class="text-lg md:text-2xl font-bold text-slate-900 mt-0.5">0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4 shadow-sm">
+            <span class="text-[11px] font-medium text-slate-500 block">Collected</span>
+            <p id="cred-kpi-paid" class="text-lg md:text-2xl font-bold text-emerald-600 mt-0.5">₹0</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="cred-search" placeholder="Search customer name, phone, or medicine..." class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+          </div>
+          <button type="button" id="btn-add-customer" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-700 text-white text-sm font-semibold hover:bg-brand-800 shadow-sm">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Add Customer</span>
+          </button>
+        </div>
+
+        <div id="cred-list" class="space-y-3"></div>
+      </section>
+
       <!-- 6. BILLS HISTORY VIEW -->
       <section id="view-history" class="hidden space-y-4 fade-in">
         <div class="flex items-center gap-2 bg-white border border-slate-200 p-1 rounded-xl w-fit">
@@ -719,10 +761,10 @@
         <i data-lucide="receipt" class="w-5 h-5"></i>
         <span>Billing</span>
       </button>
-      <button type="button" data-nav="alerts" class="mnav-btn relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium">
-        <i data-lucide="bell-ring" class="w-5 h-5"></i>
-        <span>Alerts</span>
-        <span id="mobile-alert-badge" class="hidden absolute top-2 right-4 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+      <button type="button" data-nav="credits" class="mnav-btn relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span>Credits</span>
+        <span id="mobile-alert-badge" class="hidden absolute top-2 right-4 min-w-[16px] h-4 px-1 rounded-full bg-violet-600 text-white text-[9px] font-bold flex items-center justify-center">0</span>
       </button>
     </div>
   </nav>
@@ -812,6 +854,10 @@
         <!-- Populated dynamically -->
       </div>
       <div class="no-print px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+        <button type="button" id="btn-whatsapp-invoice" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-sm">
+          <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+          <span>Send on WhatsApp</span>
+        </button>
         <button type="button" id="btn-copy-invoice" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">
           <i data-lucide="copy" class="w-3.5 h-3.5"></i>
           <span>Copy for WhatsApp</span>
@@ -857,6 +903,21 @@
             <label for="set-gstin" class="block text-xs font-medium text-slate-700 mb-1">GSTIN (optional)</label>
             <input type="text" id="set-gstin" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm uppercase">
           </div>
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <div>
+              <label for="set-device-name" class="block text-xs font-semibold text-slate-800 mb-1">Device / Employee Name (shown on every bill)</label>
+              <input type="text" id="set-device-name" placeholder="e.g. Sukumar Phone, Counter PC, Ramesh" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+            </div>
+            <div>
+              <label for="set-sync-url" class="block text-xs font-semibold text-violet-800 mb-1">Live Multi-Device Sync URL (Free Firebase)</label>
+              <input type="url" id="set-sync-url" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3 py-2 rounded-xl border border-violet-200 bg-violet-50/40 text-xs focus:outline-none focus:ring-2 focus:ring-violet-500/30">
+              <div class="flex items-center gap-2 mt-1.5">
+                <button type="button" id="btn-sync-push" class="flex-1 py-1.5 px-2 rounded-lg bg-violet-600 text-white text-[11px] font-semibold hover:bg-violet-700">Push Local to Cloud</button>
+                <button type="button" id="btn-sync-pull" class="flex-1 py-1.5 px-2 rounded-lg bg-white border border-violet-200 text-violet-800 text-[11px] font-semibold hover:bg-violet-50">Pull from Cloud</button>
+              </div>
+              <p class="text-[10px] text-slate-500 mt-1">Paste the same Firebase Realtime Database URL on every phone &amp; PC to sync stock, bills, and credit customers live.</p>
+            </div>
+          </div>
           <div class="pt-2 border-t border-slate-100">
             <label for="set-gemini-key" class="block text-xs font-semibold text-brand-800 mb-1">AI Bill Scanner Key (Free Gemini API Key)</label>
             <input type="password" id="set-gemini-key" placeholder="AIza..." autocomplete="off" class="w-full px-3 py-2 rounded-xl border border-brand-200 bg-brand-50/40 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
@@ -885,6 +946,69 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Credit Customer -->
+  <div id="modal-customer" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Add / Edit Customer</h3>
+        <button type="button" data-close-modal="modal-customer" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-customer" class="p-5 space-y-3">
+        <input type="hidden" id="cust-edit-id">
+        <div>
+          <label for="cf-name" class="block text-xs font-medium text-slate-700 mb-1">Customer Name *</label>
+          <input type="text" id="cf-name" required placeholder="e.g. Suresh Reddy" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div>
+          <label for="cf-phone" class="block text-xs font-medium text-slate-700 mb-1">WhatsApp / Phone Number</label>
+          <input type="tel" id="cf-phone" placeholder="9848012345" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div>
+          <label for="cf-note" class="block text-xs font-medium text-slate-700 mb-1">Address / Notes (optional)</label>
+          <input type="text" id="cf-note" placeholder="e.g. Regular BP & Sugar tablets" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div>
+          <label for="cf-opening" class="block text-xs font-medium text-slate-700 mb-1">Pending Udhaar Balance (₹)</label>
+          <input type="number" step="0.01" min="0" id="cf-opening" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" data-close-modal="modal-customer" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 text-white text-sm font-semibold hover:bg-brand-800">Save Customer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Record Credit Payment -->
+  <div id="modal-pay-credit" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Record Payment Received</h3>
+        <button type="button" data-close-modal="modal-pay-credit" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-pay-credit" class="p-5 space-y-3">
+        <input type="hidden" id="pay-cust-id">
+        <p id="pay-cust-summary" class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3"></p>
+        <div>
+          <label for="pay-amount" class="block text-xs font-medium text-slate-700 mb-1">Amount Received (₹) *</label>
+          <input type="number" step="0.01" min="0.01" id="pay-amount" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold">
+        </div>
+        <div>
+          <label for="pay-mode" class="block text-xs font-medium text-slate-700 mb-1">Payment Mode</label>
+          <select id="pay-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI / PhonePe / GPay</option>
+            <option value="Card">Card</option>
+          </select>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" data-close-modal="modal-pay-credit" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Save Payment</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -965,7 +1089,21 @@
               ]
             }
           ],
-          nextBillSeq: 1002
+          customers: [
+            {
+              id: 'c1',
+              name: 'Ramesh Kumar',
+              phone: '9848011223',
+              note: 'Regular customer',
+              balance: 0,
+              paidTotal: 254.60,
+              history: [
+                { date: todayISO(), billNo: 'SBM-1001', device: 'Main Counter', items: [{ name: 'Dolo 650mg Tablet (15s)', batch: 'DL4091A', qty: 2, mrp: 34.50 }, { name: 'Pan-D Capsule (15s)', batch: 'PD8812', qty: 1, mrp: 199.00 }], total: 254.60, mode: 'UPI' }
+              ]
+            }
+          ],
+          nextBillSeq: 1002,
+          updatedAt: 0
         };
       }
 
@@ -984,11 +1122,146 @@
         return defaultState();
       }
 
+      const DEVICE_KEY = 'sbm_device_meta_v1';
+      function getDeviceMeta() {
+        try {
+          const d = JSON.parse(localStorage.getItem(DEVICE_KEY) || '{}');
+          return {
+            deviceName: d.deviceName || (navigator.userAgent.includes('Mobile') ? 'Mobile Phone' : 'Counter PC'),
+            syncUrl: (d.syncUrl || '').replace(/\/+$/, '')
+          };
+        } catch (e) {
+          return { deviceName: 'Store Device', syncUrl: '' };
+        }
+      }
+      function saveDeviceMeta(meta) {
+        try { localStorage.setItem(DEVICE_KEY, JSON.stringify(meta)); } catch (e) {}
+      }
+      let deviceMeta = getDeviceMeta();
+      let syncSource = null;
+      let syncPushTimer = null;
+      let isApplyingRemote = false;
+
+      function setSyncUI(status, text) {
+        const dot = document.getElementById('sync-dot');
+        const lbl = document.getElementById('sync-label');
+        if (!dot || !lbl) return;
+        dot.className = 'w-2 h-2 rounded-full ' + (
+          status === 'online' ? 'bg-emerald-500' :
+          status === 'syncing' ? 'bg-amber-400 animate-pulse' :
+          status === 'error' ? 'bg-rose-500' : 'bg-slate-400'
+        );
+        lbl.textContent = text;
+      }
+
+      function buildCloudPayload() {
+        return {
+          store: {
+            name: state.store.name,
+            address: state.store.address,
+            phone: state.store.phone,
+            dl: state.store.dl,
+            gstin: state.store.gstin
+            // NOTE: Gemini API key stays private on each device and is NOT uploaded to shared cloud!
+          },
+          inventory: state.inventory || [],
+          sales: state.sales || [],
+          purchases: state.purchases || [],
+          customers: state.customers || [],
+          nextBillSeq: state.nextBillSeq || 1002,
+          updatedAt: state.updatedAt || Date.now(),
+          updatedBy: deviceMeta.deviceName || 'Store Device'
+        };
+      }
+
+      function applyCloudData(data) {
+        if (!data || !Array.isArray(data.inventory)) return;
+        if ((data.updatedAt || 0) <= (state.updatedAt || 0)) return;
+        isApplyingRemote = true;
+        const localKey = state.store.geminiKey || '';
+        const localModel = state.store.lastAiModel || '';
+        state = Object.assign(defaultState(), data);
+        state.store = Object.assign({}, data.store || {}, { geminiKey: localKey, lastAiModel: localModel });
+        if (!Array.isArray(state.customers)) state.customers = [];
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        isApplyingRemote = false;
+        renderAll();
+        setSyncUI('online', 'Synced');
+      }
+
+      async function pushToCloud(forceToast) {
+        const base = (deviceMeta.syncUrl || '').replace(/\/+$/, '');
+        if (!base) return;
+        setSyncUI('syncing', 'Syncing...');
+        try {
+          const resp = await fetch(`${base}/sbm_data.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildCloudPayload())
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          setSyncUI('online', 'Synced');
+          if (forceToast) showToast('Synced to cloud for all devices!');
+        } catch (e) {
+          setSyncUI('error', 'Sync Err');
+          if (forceToast) showToast('Cloud sync failed — check Firebase URL & rules', 'error');
+        }
+      }
+
+      async function pullFromCloud(forceToast) {
+        const base = (deviceMeta.syncUrl || '').replace(/\/+$/, '');
+        if (!base) return;
+        setSyncUI('syncing', 'Loading...');
+        try {
+          const resp = await fetch(`${base}/sbm_data.json`);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+          if (data && Array.isArray(data.inventory)) {
+            state.updatedAt = 0; // allow manual pull to update
+            applyCloudData(data);
+            if (forceToast) showToast('Latest stock & bills loaded from cloud!');
+          } else if (forceToast) {
+            showToast('Cloud database is empty — tap Push Local to Cloud', 'warning');
+          }
+          setSyncUI('online', 'Synced');
+        } catch (e) {
+          setSyncUI('error', 'Offline');
+          if (forceToast) showToast('Could not connect to cloud database', 'error');
+        }
+      }
+
+      function connectLiveSync() {
+        if (syncSource) { try { syncSource.close(); } catch (e) {} syncSource = null; }
+        const base = (deviceMeta.syncUrl || '').replace(/\/+$/, '');
+        if (!base) { setSyncUI('local', 'Local'); return; }
+        pullFromCloud(false);
+        try {
+          syncSource = new EventSource(`${base}/sbm_data.json`);
+          syncSource.addEventListener('put', (e) => {
+            try {
+              const msg = JSON.parse(e.data);
+              if (msg && msg.path === '/' && msg.data) applyCloudData(msg.data);
+            } catch (err) {}
+          });
+          syncSource.addEventListener('open', () => setSyncUI('online', 'Live'));
+          syncSource.addEventListener('error', () => setSyncUI('error', 'Retry...'));
+        } catch (e) {
+          setSyncUI('error', 'Offline');
+        }
+      }
+
       function saveState() {
+        if (!isApplyingRemote) {
+          state.updatedAt = Date.now();
+        }
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
           // Ignore storage restrictions
+        }
+        if (!isApplyingRemote && deviceMeta.syncUrl) {
+          clearTimeout(syncPushTimer);
+          syncPushTimer = setTimeout(() => pushToCloud(false), 350);
         }
       }
 
@@ -1118,9 +1391,20 @@
         inventory: 'Stock Inventory',
         purchase: 'Scan Purchase Bill',
         billing: 'Customer Billing',
+        credits: 'Credit Customers',
         alerts: 'Stock & Expiry Alerts',
         history: 'Bills History'
       };
+      function debounce(fn, ms) {
+        let t;
+        return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+      }
+      function formatWAUrl(phone, text) {
+        let p = String(phone || '').replace(/\D/g, '');
+        if (p.length === 10) p = '91' + p;
+        return p ? `https://wa.me/${p}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      }
+      let expandedCustId = null;
 
       function switchView(view) {
         currentView = view;
@@ -1182,12 +1466,9 @@
           sideAlert.textContent = alerts.totalAlerts;
           sideAlert.classList.remove('hidden');
           headerDot.classList.remove('hidden');
-          mobBadge.textContent = alerts.totalAlerts > 99 ? '99+' : alerts.totalAlerts;
-          mobBadge.classList.remove('hidden');
         } else {
           sideAlert.classList.add('hidden');
           headerDot.classList.add('hidden');
-          mobBadge.classList.add('hidden');
         }
       }
 
@@ -2184,6 +2465,98 @@ Return ONLY valid JSON matching this exact structure:
         }
       }
 
+      function updateCreditBadge() {
+        const pendingCount = (state.customers || []).filter(c => (Number(c.balance) || 0) > 0.01).length;
+        const sideB = document.getElementById('sidebar-credit-badge');
+        const mobB = document.getElementById('mobile-alert-badge');
+        if (pendingCount > 0) {
+          if (sideB) { sideB.textContent = pendingCount; sideB.classList.remove('hidden'); }
+          if (mobB) { mobB.textContent = pendingCount > 99 ? '99+' : pendingCount; mobB.classList.remove('hidden'); }
+        } else {
+          if (sideB) sideB.classList.add('hidden');
+          if (mobB) mobB.classList.add('hidden');
+        }
+        // Populate customer autocomplete in Billing
+        const dl = document.getElementById('cust-datalist');
+        if (dl) {
+          dl.innerHTML = (state.customers || []).map(c => `<option value="${esc(c.name)}">${c.phone ? esc(c.phone) : ''}</option>`).join('');
+        }
+      }
+
+      function renderCredits() {
+        if (!Array.isArray(state.customers)) state.customers = [];
+        const q = (document.getElementById('cred-search')?.value || '').trim().toLowerCase();
+        const totalPending = state.customers.reduce((s, c) => s + Math.max(0, Number(c.balance) || 0), 0);
+        const totalPaid = state.customers.reduce((s, c) => s + (Number(c.paidTotal) || 0), 0);
+        document.getElementById('cred-kpi-pending').textContent = fmtINR0(totalPending);
+        document.getElementById('cred-kpi-count').textContent = state.customers.length;
+        document.getElementById('cred-kpi-paid').textContent = fmtINR0(totalPaid);
+
+        const filtered = state.customers
+          .filter(c => {
+            if (!q) return true;
+            const meds = (c.history || []).flatMap(h => (h.items || []).map(i => i.name)).join(' ');
+            return `${c.name} ${c.phone || ''} ${c.note || ''} ${meds}`.toLowerCase().includes(q);
+          })
+          .sort((a, b) => (Number(b.balance) || 0) - (Number(a.balance) || 0));
+
+        const list = document.getElementById('cred-list');
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">No customers found. Customers are added automatically when you bill them — or tap <strong>Add Customer</strong> above.</div>`;
+          return;
+        }
+        list.innerHTML = filtered.map(c => {
+          const bal = Number(c.balance) || 0;
+          const hist = Array.isArray(c.history) ? c.history : [];
+          const isOpen = expandedCustId === c.id;
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm perf-row space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-slate-900 truncate">${esc(c.name)}</p>
+                  <p class="text-xs text-slate-500">${c.phone ? esc(c.phone) : 'No phone'}${c.note ? ' • ' + esc(c.note) : ''}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="text-[10px] font-semibold uppercase text-slate-500 block">Pending</span>
+                  <span class="text-base font-bold ${bal > 0.01 ? 'text-rose-600' : 'text-emerald-600'}">${fmtINR(bal)}</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-toggle-cust-hist="${c.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">
+                  <i data-lucide="pill" class="w-3.5 h-3.5"></i>
+                  <span>Medicines (${hist.length})</span>
+                </button>
+                ${bal > 0.01 ? `
+                  <button type="button" data-pay-cust="${c.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+                    <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i>
+                    <span>Record Payment</span>
+                  </button>
+                  <button type="button" data-wa-remind="${c.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold hover:bg-emerald-100">
+                    <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                    <span>Remind</span>
+                  </button>
+                ` : ''}
+                <button type="button" data-edit-cust="${c.id}" class="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-brand-700" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              </div>
+              ${isOpen ? `
+                <div class="pt-2 border-t border-slate-100 space-y-2">
+                  ${hist.length === 0 ? `<p class="text-xs text-slate-400">No medicine purchases recorded yet.</p>` : hist.slice(0, 20).map(h => `
+                    <div class="bg-slate-50 rounded-xl p-2.5 text-xs space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-slate-800">${esc(h.billNo || 'Bill')} • ${esc(h.date || '')}</span>
+                        <span class="font-semibold text-brand-700">${fmtINR(h.total)} (${esc(h.mode || '')})</span>
+                      </div>
+                      <p class="text-[11px] text-slate-600">${(h.items || []).map(i => `${esc(i.name)} ×${i.qty}`).join(', ')}</p>
+                      ${h.device ? `<p class="text-[10px] text-slate-400">Billed on: ${esc(h.device)}</p>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
       // Render History
       function renderHistory() {
         document.getElementById('hist-sales-count').textContent = state.sales.length;
@@ -2207,6 +2580,7 @@ Return ONLY valid JSON matching this exact structure:
               <div class="min-w-0">
                 <p class="text-sm font-bold text-slate-900">${esc(bill.billNo)} — ${esc(bill.customerName || 'Walk-in')}</p>
                 <p class="text-xs text-slate-500">${esc(bill.date)} • ${bill.items.length} item(s) • ${esc(bill.paymentMode)}${bill.customerPhone ? ' • ' + esc(bill.customerPhone) : ''}</p>
+                ${bill.createdBy ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-[10px] font-semibold text-violet-700">Device: ${esc(bill.createdBy)}</span>` : ''}
               </div>
               <div class="flex items-center gap-3 shrink-0">
                 <span class="text-sm font-bold text-brand-700">${fmtINR(bill.total)}</span>
@@ -2225,6 +2599,7 @@ Return ONLY valid JSON matching this exact structure:
               <div class="min-w-0">
                 <p class="text-sm font-bold text-slate-900">${esc(p.billNo)} — ${esc(p.supplier || 'Distributor')}</p>
                 <p class="text-xs text-slate-500">${esc(p.date)} • ${p.itemCount} medicine(s) • ${p.totalUnits} units added</p>
+                ${p.createdBy ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-[10px] font-semibold text-violet-700">Device: ${esc(p.createdBy)}</span>` : ''}
               </div>
               <span class="text-sm font-bold text-slate-900 shrink-0">${fmtINR(p.totalMrp)}</span>
             </div>
@@ -2251,6 +2626,7 @@ Return ONLY valid JSON matching this exact structure:
                 <p>Bill No: <strong class="text-slate-900">${esc(bill.billNo)}</strong></p>
                 <p>Date: <strong class="text-slate-900">${esc(bill.date)}</strong></p>
                 <p>Payment: <strong class="text-slate-900">${esc(bill.paymentMode)}</strong></p>
+                ${bill.createdBy ? `<p>Device/Staff: <strong class="text-slate-900">${esc(bill.createdBy)}</strong></p>` : ''}
               </div>
             </div>
 
@@ -2315,7 +2691,9 @@ Return ONLY valid JSON matching this exact structure:
         if (currentView === 'purchase') renderPurchase();
         if (currentView === 'billing') renderBilling();
         if (currentView === 'alerts') renderAlerts(alerts);
+        if (currentView === 'credits') renderCredits();
         if (currentView === 'history') renderHistory();
+        updateCreditBadge();
         refreshIcons();
       }
 
@@ -2346,6 +2724,8 @@ Return ONLY valid JSON matching this exact structure:
         document.getElementById('set-dl').value = state.store.dl || '';
         document.getElementById('set-gstin').value = state.store.gstin || '';
         document.getElementById('set-gemini-key').value = state.store.geminiKey || '';
+        document.getElementById('set-device-name').value = deviceMeta.deviceName || '';
+        document.getElementById('set-sync-url').value = deviceMeta.syncUrl || '';
         openModal('modal-settings');
       }
 
@@ -2482,6 +2862,47 @@ Return ONLY valid JSON matching this exact structure:
           return;
         }
 
+        const togHist = e.target.closest('[data-toggle-cust-hist]');
+        if (togHist) {
+          const cid = togHist.dataset.toggleCustHist;
+          expandedCustId = expandedCustId === cid ? null : cid;
+          renderCredits();
+          refreshIcons();
+          return;
+        }
+        const editCust = e.target.closest('[data-edit-cust]');
+        if (editCust) {
+          const c = (state.customers || []).find(x => x.id === editCust.dataset.editCust);
+          if (c) {
+            document.getElementById('cust-edit-id').value = c.id;
+            document.getElementById('cf-name').value = c.name || '';
+            document.getElementById('cf-phone').value = c.phone || '';
+            document.getElementById('cf-note').value = c.note || '';
+            document.getElementById('cf-opening').value = Number(c.balance) || 0;
+            openModal('modal-customer');
+          }
+          return;
+        }
+        const payCust = e.target.closest('[data-pay-cust]');
+        if (payCust) {
+          const c = (state.customers || []).find(x => x.id === payCust.dataset.payCust);
+          if (c) {
+            document.getElementById('pay-cust-id').value = c.id;
+            document.getElementById('pay-cust-summary').textContent = `${c.name} — Current pending balance: ${fmtINR(c.balance)}`;
+            document.getElementById('pay-amount').value = (Number(c.balance) || 0).toFixed(2);
+            openModal('modal-pay-credit');
+          }
+          return;
+        }
+        const waRemind = e.target.closest('[data-wa-remind]');
+        if (waRemind) {
+          const c = (state.customers || []).find(x => x.id === waRemind.dataset.waRemind);
+          if (c) {
+            const msg = `Namaste ${c.name}, gentle reminder from *${state.store.name || 'Sri Balaji Medicals'}*: your pending balance is *${fmtINR(c.balance)}*. Thank you!`;
+            window.open(formatWAUrl(c.phone, msg), '_blank');
+          }
+          return;
+        }
         const viewBill = e.target.closest('[data-view-bill]');
         if (viewBill) {
           const bill = state.sales.find(b => b.billNo === viewBill.dataset.viewBill);
@@ -2543,8 +2964,98 @@ Return ONLY valid JSON matching this exact structure:
       document.getElementById('btn-export-csv-modal').addEventListener('click', exportStockCSV);
 
       // Search & discount inputs
-      document.getElementById('inv-search').addEventListener('input', () => { renderInventory(); refreshIcons(); });
-      document.getElementById('bill-search').addEventListener('input', renderBilling);
+      document.getElementById('inv-search').addEventListener('input', debounce(() => { renderInventory(); refreshIcons(); }, 120));
+      document.getElementById('bill-search').addEventListener('input', debounce(renderBilling, 120));
+      const credSearchEl = document.getElementById('cred-search');
+      if (credSearchEl) credSearchEl.addEventListener('input', debounce(() => { renderCredits(); refreshIcons(); }, 120));
+
+      // Auto-fill phone when selecting a saved customer in Billing
+      document.getElementById('cust-name').addEventListener('change', (e) => {
+        const val = (e.target.value || '').trim().toLowerCase();
+        const found = (state.customers || []).find(c => c.name.toLowerCase() === val);
+        if (found && found.phone && !document.getElementById('cust-phone').value) {
+          document.getElementById('cust-phone').value = found.phone;
+        }
+      });
+
+      // Header sync button
+      document.getElementById('btn-sync-status').addEventListener('click', () => {
+        if (deviceMeta.syncUrl) { pullFromCloud(true); }
+        else { openSettings(); showToast('Add your Firebase Sync URL to sync live across devices'); }
+      });
+      document.getElementById('btn-sync-push').addEventListener('click', () => {
+        deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
+        deviceMeta.deviceName = document.getElementById('set-device-name').value.trim() || 'Store Device';
+        saveDeviceMeta(deviceMeta);
+        pushToCloud(true);
+      });
+      document.getElementById('btn-sync-pull').addEventListener('click', () => {
+        deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
+        saveDeviceMeta(deviceMeta);
+        pullFromCloud(true);
+      });
+
+      // Send Bill directly to Customer WhatsApp
+      document.getElementById('btn-whatsapp-invoice').addEventListener('click', () => {
+        if (!activeInvoice) return;
+        const lines = [
+          `*${state.store.name || 'Sri Balaji Medicals'}*`,
+          `Bill No: ${activeInvoice.billNo} | Date: ${activeInvoice.date}`,
+          `Customer: ${activeInvoice.customerName}`,
+          activeInvoice.createdBy ? `Billed by: ${activeInvoice.createdBy}` : '',
+          '---',
+          ...activeInvoice.items.map(i => `${i.name} (B:${i.batch}) x${i.qty} = ${fmtINR(i.mrp * i.qty)}`),
+          '---',
+          activeInvoice.discountAmt > 0 ? `Discount (${activeInvoice.discountPct}%): -${fmtINR(activeInvoice.discountAmt)}` : '',
+          `*Total (${activeInvoice.paymentMode}): ${fmtINR(activeInvoice.total)}*`,
+          'Thank you! Get well soon.'
+        ].filter(Boolean).join('\n');
+        window.open(formatWAUrl(activeInvoice.customerPhone, lines), '_blank');
+      });
+
+      // Add Customer modal
+      document.getElementById('btn-add-customer').addEventListener('click', () => {
+        document.getElementById('form-customer').reset();
+        document.getElementById('cust-edit-id').value = '';
+        openModal('modal-customer');
+      });
+      document.getElementById('form-customer').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!Array.isArray(state.customers)) state.customers = [];
+        const id = document.getElementById('cust-edit-id').value;
+        const payload = {
+          name: document.getElementById('cf-name').value.trim(),
+          phone: document.getElementById('cf-phone').value.trim(),
+          note: document.getElementById('cf-note').value.trim(),
+          balance: parseFloat(document.getElementById('cf-opening').value) || 0
+        };
+        if (id) {
+          const c = state.customers.find(x => x.id === id);
+          if (c) Object.assign(c, payload);
+          showToast('Customer updated');
+        } else {
+          state.customers.unshift({ id: uid('c'), ...payload, paidTotal: 0, history: [] });
+          showToast('Customer added');
+        }
+        saveState();
+        closeModal('modal-customer');
+        renderAll();
+      });
+
+      // Record Credit Payment modal
+      document.getElementById('form-pay-credit').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('pay-cust-id').value;
+        const amt = parseFloat(document.getElementById('pay-amount').value) || 0;
+        const c = (state.customers || []).find(x => x.id === id);
+        if (!c || amt <= 0) return;
+        c.balance = Math.max(0, (Number(c.balance) || 0) - amt);
+        c.paidTotal = (Number(c.paidTotal) || 0) + amt;
+        saveState();
+        closeModal('modal-pay-credit');
+        renderAll();
+        showToast(`Payment of ${fmtINR(amt)} recorded!`);
+      });
       document.getElementById('bill-discount').addEventListener('input', renderBilling);
 
       // Add Medicine modal trigger
@@ -2743,6 +3254,7 @@ Return ONLY valid JSON matching this exact structure:
           billNo,
           date,
           supplier,
+          createdBy: deviceMeta.deviceName || 'Store Device',
           itemCount: valid.length,
           totalUnits,
           totalMrp: purNet > 0 ? purNet : totalMrp,
@@ -2795,6 +3307,7 @@ Return ONLY valid JSON matching this exact structure:
           customerPhone: document.getElementById('cust-phone').value.trim(),
           doctorName: document.getElementById('cust-doctor').value.trim(),
           paymentMode: document.getElementById('cust-payment').value,
+          createdBy: deviceMeta.deviceName || 'Store Device',
           discountPct: discPct,
           subtotal,
           discountAmt,
@@ -2804,6 +3317,46 @@ Return ONLY valid JSON matching this exact structure:
         };
 
         state.sales.unshift(bill);
+
+        // Save customer medicine history & Credit/Udhaar balance on every device!
+        if (!Array.isArray(state.customers)) state.customers = [];
+        const cName = bill.customerName.trim();
+        const cPhone = bill.customerPhone.trim();
+        const isNamed = cName && cName.toLowerCase() !== 'walk-in customer';
+        if (isNamed || cPhone || bill.paymentMode === 'Credit') {
+          let cust = state.customers.find(c =>
+            (cPhone && c.phone && c.phone.replace(/\D/g, '') === cPhone.replace(/\D/g, '')) ||
+            (isNamed && c.name.toLowerCase() === cName.toLowerCase())
+          );
+          if (!cust) {
+            cust = {
+              id: uid('c'),
+              name: cName || 'Customer',
+              phone: cPhone,
+              note: '',
+              balance: 0,
+              paidTotal: 0,
+              history: []
+            };
+            state.customers.unshift(cust);
+          } else {
+            if (cPhone && !cust.phone) cust.phone = cPhone;
+          }
+          if (!Array.isArray(cust.history)) cust.history = [];
+          cust.history.unshift({
+            date: bill.date,
+            billNo: bill.billNo,
+            device: bill.createdBy,
+            mode: bill.paymentMode,
+            total: bill.total,
+            items: bill.items.map(i => ({ name: i.name, batch: i.batch, qty: i.qty, mrp: i.mrp }))
+          });
+          if (bill.paymentMode === 'Credit') {
+            cust.balance = (Number(cust.balance) || 0) + bill.total;
+          } else {
+            cust.paidTotal = (Number(cust.paidTotal) || 0) + bill.total;
+          }
+        }
         cart = [];
         document.getElementById('cust-name').value = '';
         document.getElementById('cust-phone').value = '';
@@ -2856,6 +3409,10 @@ Return ONLY valid JSON matching this exact structure:
         state.store.dl = document.getElementById('set-dl').value.trim();
         state.store.gstin = document.getElementById('set-gstin').value.trim().toUpperCase();
         state.store.geminiKey = document.getElementById('set-gemini-key').value.trim();
+        deviceMeta.deviceName = document.getElementById('set-device-name').value.trim() || 'Store Device';
+        deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
+        saveDeviceMeta(deviceMeta);
+        connectLiveSync();
         saveState();
         closeModal('modal-settings');
         renderAll();
@@ -2909,6 +3466,7 @@ Return ONLY valid JSON matching this exact structure:
 
       // Init
       switchView('dashboard');
+      connectLiveSync();
     })();
   </script>
 </body>
