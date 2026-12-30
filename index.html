@@ -612,7 +612,32 @@
                       <option value="Cash">Cash</option>
                       <option value="Card">Card</option>
                       <option value="Credit">Credit / Udhaar</option>
+                      <option value="Split">Split Payment (Cash + UPI + Credit)</option>
                     </select>
+                  </div>
+                </div>
+                <div id="split-payment-box" class="hidden mt-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-amber-900">Split Payment Breakdown (₹)</span>
+                    <span id="split-status" class="text-[10px] font-semibold text-amber-700">Enter amounts</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label for="split-cash" class="block text-[10px] text-slate-600 mb-0.5">Cash (₹)</label>
+                      <input type="number" id="split-cash" min="0" step="0.01" placeholder="0" class="w-full px-2 py-1.5 rounded-lg border border-amber-200 bg-white text-xs">
+                    </div>
+                    <div>
+                      <label for="split-upi" class="block text-[10px] text-slate-600 mb-0.5">UPI (₹)</label>
+                      <input type="number" id="split-upi" min="0" step="0.01" placeholder="0" class="w-full px-2 py-1.5 rounded-lg border border-amber-200 bg-white text-xs">
+                    </div>
+                    <div>
+                      <label for="split-card" class="block text-[10px] text-slate-600 mb-0.5">Card (₹)</label>
+                      <input type="number" id="split-card" min="0" step="0.01" placeholder="0" class="w-full px-2 py-1.5 rounded-lg border border-amber-200 bg-white text-xs">
+                    </div>
+                    <div>
+                      <label for="split-credit" class="block text-[10px] text-rose-700 font-semibold mb-0.5">Credit / Udhaar (₹)</label>
+                      <input type="number" id="split-credit" min="0" step="0.01" placeholder="0" class="w-full px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-xs">
+                    </div>
                   </div>
                 </div>
               </div>
@@ -673,6 +698,16 @@
           </div>
         </div>
 
+        <div class="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3.5 border-b border-amber-100 bg-amber-50/50 flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-amber-900">Distributor Expiry-Return List</h3>
+              <p class="text-[11px] text-amber-700">Grouped by supplier so you can claim credit notes before expiry</p>
+            </div>
+          </div>
+          <div id="alerts-supplier-return-list" class="divide-y divide-slate-100"></div>
+        </div>
+
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-900">Expired & Expiring Soon</h3>
@@ -718,6 +753,17 @@
             <i data-lucide="user-plus" class="w-4 h-4"></i>
             <span>Add Customer</span>
           </button>
+        </div>
+
+        <div id="refill-reminders-card" class="hidden bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-emerald-100 bg-emerald-50/50 flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-emerald-900">Refill Reminders Due (25+ Days)</h3>
+              <p class="text-[11px] text-emerald-700">Regular customers who may need a monthly medicine refill</p>
+            </div>
+            <span id="refill-count-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">0</span>
+          </div>
+          <div id="refill-reminders-list" class="divide-y divide-slate-100"></div>
         </div>
 
         <div id="cred-list" class="space-y-3"></div>
@@ -909,13 +955,12 @@
               <input type="text" id="set-device-name" placeholder="e.g. Sukumar Phone, Counter PC, Ramesh" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30">
             </div>
             <div>
-              <label for="set-sync-url" class="block text-xs font-semibold text-violet-800 mb-1">Live Multi-Device Sync URL (Free Firebase)</label>
-              <input type="url" id="set-sync-url" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3 py-2 rounded-xl border border-violet-200 bg-violet-50/40 text-xs focus:outline-none focus:ring-2 focus:ring-violet-500/30">
-              <div class="flex items-center gap-2 mt-1.5">
-                <button type="button" id="btn-sync-push" class="flex-1 py-1.5 px-2 rounded-lg bg-violet-600 text-white text-[11px] font-semibold hover:bg-violet-700">Push Local to Cloud</button>
-                <button type="button" id="btn-sync-pull" class="flex-1 py-1.5 px-2 rounded-lg bg-white border border-violet-200 text-violet-800 text-[11px] font-semibold hover:bg-violet-50">Pull from Cloud</button>
+              <label for="set-sync-url" class="block text-xs font-semibold text-emerald-800 mb-1">Google Sheets Sync URL (Free &amp; Permanent)</label>
+              <input type="url" id="set-sync-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/40 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+              <div class="mt-2 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-[11px] font-medium text-emerald-800">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span>Automatic sync is ON — every bill, stock, return, credit &amp; customer change saves and syncs across all devices automatically.</span>
               </div>
-              <p class="text-[10px] text-slate-500 mt-1">Paste the same Firebase Realtime Database URL on every phone &amp; PC to sync stock, bills, and credit customers live.</p>
             </div>
           </div>
           <div class="pt-2 border-t border-slate-100">
@@ -1112,8 +1157,16 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.inventory)) {
-              return Object.assign(defaultState(), parsed);
+            if (parsed && typeof parsed === 'object') {
+              const def = defaultState();
+              const merged = Object.assign(def, parsed);
+              merged.store = Object.assign(def.store, parsed.store || {});
+              merged.inventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
+              merged.sales = Array.isArray(parsed.sales) ? parsed.sales : [];
+              merged.purchases = Array.isArray(parsed.purchases) ? parsed.purchases : [];
+              merged.customers = Array.isArray(parsed.customers) ? parsed.customers : [];
+              merged.nextBillSeq = Number(parsed.nextBillSeq) || 1002;
+              return merged;
             }
           }
         } catch (e) {
@@ -1128,7 +1181,7 @@
           const d = JSON.parse(localStorage.getItem(DEVICE_KEY) || '{}');
           return {
             deviceName: d.deviceName || (navigator.userAgent.includes('Mobile') ? 'Mobile Phone' : 'Counter PC'),
-            syncUrl: (d.syncUrl || '').replace(/\/+$/, '')
+            syncUrl: (String(d.syncUrl || '').includes('script.google.com') ? String(d.syncUrl).trim().replace(/\/+$/, '') : '')
           };
         } catch (e) {
           return { deviceName: 'Store Device', syncUrl: '' };
@@ -1138,7 +1191,6 @@
         try { localStorage.setItem(DEVICE_KEY, JSON.stringify(meta)); } catch (e) {}
       }
       let deviceMeta = getDeviceMeta();
-      let syncSource = null;
       let syncPushTimer = null;
       let isApplyingRemote = false;
 
@@ -1174,81 +1226,288 @@
         };
       }
 
+      // Lossless merge helpers — guarantees NO bill, purchase bill, or customer history is EVER wiped by another device!
+      function billKey(b) {
+        if (b && b.id) return 'id:' + b.id;
+        return `${b.billNo || ''}|${b.date || ''}|${Number(b.total || 0).toFixed(2)}|${b.createdBy || ''}|${b.customerName || ''}`;
+      }
+      function purchaseKey(p) {
+        if (p && p.id) return 'id:' + p.id;
+        return `${p.billNo || ''}|${p.date || ''}|${p.supplier || ''}|${p.createdBy || ''}|${Number(p.totalUnits || 0)}`;
+      }
+      function mergeByKey(localArr, remoteArr, keyFn, sortByDate) {
+        const map = new Map();
+        const place = (item) => {
+          if (!item || typeof item !== 'object') return;
+          const k = keyFn(item);
+          if (!map.has(k)) { map.set(k, item); return; }
+          const cur = map.get(k);
+          // Returned/Cancelled status or newer updatedAt always wins on bills
+          if ((item.status === 'Returned' && cur.status !== 'Returned') || ((Number(item.updatedAt) || 0) > (Number(cur.updatedAt) || 0))) {
+            map.set(k, item);
+          }
+        };
+        (Array.isArray(remoteArr) ? remoteArr : []).forEach(place);
+        (Array.isArray(localArr) ? localArr : []).forEach(place);
+        const out = Array.from(map.values());
+        if (sortByDate) {
+          out.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.billNo || '').localeCompare(String(a.billNo || '')));
+        }
+        return out;
+      }
+      function mergeCustomers(localArr, remoteArr) {
+        const map = new Map();
+        const keyOf = c => {
+          const ph = String(c.phone || '').replace(/\D/g, '');
+          return ph.length >= 8 ? 'p:' + ph : 'n:' + String(c.name || c.id || '').trim().toLowerCase();
+        };
+        const add = (c) => {
+          if (!c || !c.name) return;
+          const k = keyOf(c);
+          if (!map.has(k)) {
+            map.set(k, { ...c, history: Array.isArray(c.history) ? [...c.history] : [], updatedAt: Number(c.updatedAt) || 0 });
+          } else {
+            const cur = map.get(k);
+            const cTime = Number(c.updatedAt) || 0;
+            const curTime = Number(cur.updatedAt) || 0;
+            const mergedHistory = mergeByKey(cur.history, c.history, h => `${h.billNo || ''}|${h.date || ''}|${Number(h.total || 0).toFixed(2)}`, true);
+            const mergedPhone = cur.phone || c.phone || '';
+            const mergedNote = (cTime > curTime ? (c.note || cur.note) : (cur.note || c.note)) || '';
+            // Keep balance & paidTotal from the MORE RECENTLY UPDATED record so no payment or Udhaar bill is ever reverted
+            if (cTime > curTime) {
+              Object.assign(cur, c, {
+                id: cur.id || c.id,
+                name: c.name || cur.name,
+                phone: mergedPhone,
+                note: mergedNote,
+                history: mergedHistory,
+                updatedAt: cTime
+              });
+            } else {
+              cur.phone = mergedPhone;
+              cur.note = mergedNote;
+              cur.history = mergedHistory;
+            }
+          }
+        };
+        (Array.isArray(remoteArr) ? remoteArr : []).forEach(add);
+        (Array.isArray(localArr) ? localArr : []).forEach(add);
+        return Array.from(map.values());
+      }
+      function invMatchKey(i) {
+        const nm = String(i.name || '').trim().toLowerCase();
+        const bt = String(i.batch || '').trim().toLowerCase();
+        return (nm || bt) ? `nb:${nm}|${bt}` : `id:${i.id || ''}`;
+      }
+      function mergeInventory(localArr, remoteArr, preferLocalOnTie) {
+        const map = new Map();
+        const place = (item, isLocal) => {
+          if (!item || typeof item !== 'object') return;
+          const k = invMatchKey(item);
+          if (!map.has(k)) {
+            map.set(k, { ...item, updatedAt: Number(item.updatedAt) || 0 });
+            return;
+          }
+          const cur = map.get(k);
+          const itemTs = Number(item.updatedAt) || 0;
+          const curTs = Number(cur.updatedAt) || 0;
+          if (itemTs > curTs || (itemTs === curTs && isLocal && preferLocalOnTie)) {
+            map.set(k, { ...cur, ...item, id: cur.id || item.id, updatedAt: Math.max(itemTs, curTs) });
+          }
+        };
+        (Array.isArray(remoteArr) ? remoteArr : []).forEach(i => place(i, false));
+        (Array.isArray(localArr) ? localArr : []).forEach(i => place(i, true));
+        return Array.from(map.values());
+      }
+      function mergeStoreSafe(baseStore, incomingStore, localKey, localModel) {
+        const out = Object.assign({}, baseStore);
+        const inc = incomingStore && typeof incomingStore === 'object' ? incomingStore : {};
+        ['name', 'address', 'phone', 'dl', 'gstin'].forEach(f => {
+          const v = String(inc[f] || '').trim();
+          // Never overwrite a saved store field with an empty string!
+          if (v) out[f] = v;
+        });
+        out.geminiKey = localKey;
+        out.lastAiModel = localModel;
+        return out;
+      }
+      function computeNextBillSeq(salesArr, curSeq) {
+        let maxN = Number(curSeq) || 1002;
+        (Array.isArray(salesArr) ? salesArr : []).forEach(b => {
+          const m = String(b && b.billNo || '').match(/(\d+)$/);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (Number.isFinite(n) && n >= maxN) maxN = n + 1;
+          }
+        });
+        return maxN;
+      }
+      function mergeSnapshots(localState, remoteData, preferLocalInv) {
+        const sales = mergeByKey(localState.sales, remoteData.sales, billKey, true);
+        const purchases = mergeByKey(localState.purchases, remoteData.purchases, purchaseKey, true);
+        const customers = mergeCustomers(localState.customers, remoteData.customers);
+        const inventory = mergeInventory(localState.inventory, remoteData.inventory, preferLocalInv);
+        const nextBillSeq = computeNextBillSeq(sales, Math.max(Number(localState.nextBillSeq) || 1002, Number(remoteData.nextBillSeq) || 1002));
+        return { inventory, sales, purchases, customers, nextBillSeq };
+      }
+
       function applyCloudData(data) {
-        if (!data || !Array.isArray(data.inventory)) return;
-        if ((data.updatedAt || 0) <= (state.updatedAt || 0)) return;
+        if (!data || typeof data !== 'object') return;
+        const hasAnyArray = Array.isArray(data.inventory) || Array.isArray(data.sales) || Array.isArray(data.purchases) || Array.isArray(data.customers);
+        if (!hasAnyArray) return;
+        const remoteNewer = (Number(data.updatedAt) || 0) > (Number(state.updatedAt) || 0);
         isApplyingRemote = true;
         const localKey = state.store.geminiKey || '';
         const localModel = state.store.lastAiModel || '';
-        state = Object.assign(defaultState(), data);
-        state.store = Object.assign({}, data.store || {}, { geminiKey: localKey, lastAiModel: localModel });
-        if (!Array.isArray(state.customers)) state.customers = [];
+        const merged = mergeSnapshots(state, data, !remoteNewer);
+        state.store = remoteNewer
+          ? mergeStoreSafe(state.store, data.store, localKey, localModel)
+          : mergeStoreSafe(data.store || {}, state.store, localKey, localModel);
+        if (remoteNewer) state.updatedAt = Number(data.updatedAt) || Date.now();
+        state.inventory = merged.inventory;
+        state.sales = merged.sales;
+        state.purchases = merged.purchases;
+        state.customers = merged.customers;
+        state.nextBillSeq = merged.nextBillSeq;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         isApplyingRemote = false;
         renderAll();
-        setSyncUI('online', 'Synced');
+        setSyncUI('online', 'Sheets');
+      }
+
+      let syncPollTimer = null;
+      let isSyncBusy = false;
+      let pendingCloudPush = false;
+
+      function isSheetsUrl(url) {
+        return typeof url === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(url.trim());
       }
 
       async function pushToCloud(forceToast) {
-        const base = (deviceMeta.syncUrl || '').replace(/\/+$/, '');
+        const base = (deviceMeta.syncUrl || '').trim().replace(/\/+$/, '');
         if (!base) return;
-        setSyncUI('syncing', 'Syncing...');
+        if (!isSheetsUrl(base)) {
+          setSyncUI('error', 'Bad URL');
+          if (forceToast) showToast('Paste your Google Sheets Web App URL ending in /exec', 'error');
+          return;
+        }
+        if (isSyncBusy && !forceToast) return;
+        isSyncBusy = true;
+        setSyncUI('syncing', 'Saving...');
         try {
-          const resp = await fetch(`${base}/sbm_data.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(buildCloudPayload())
+          // Always pull latest Google Sheet snapshot first and merge losslessly
+          let remote = null;
+          try {
+            const getResp = await fetch(`${base}?action=get&t=${Date.now()}`, { method: 'GET' });
+            if (getResp.ok) {
+              const json = await getResp.json();
+              if (json && json.ok && json.data && typeof json.data === 'object') remote = json.data;
+            }
+          } catch (e) {}
+          if (remote && Array.isArray(remote.inventory)) {
+            const merged = mergeSnapshots(state, remote, true);
+            state.sales = merged.sales;
+            state.purchases = merged.purchases;
+            state.customers = merged.customers;
+            state.inventory = merged.inventory;
+            state.nextBillSeq = merged.nextBillSeq;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          }
+          state.updatedAt = Date.now();
+          // Use text/plain to avoid CORS preflight failures on Google Apps Script
+          const resp = await fetch(base, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'save', payload: buildCloudPayload() })
           });
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          setSyncUI('online', 'Synced');
-          if (forceToast) showToast('Synced to cloud for all devices!');
+          const resJson = await resp.json().catch(() => null);
+          if (resJson && resJson.ok === false) throw new Error(resJson.error || 'Sheet save failed');
+          if (resJson && resJson.data && Array.isArray(resJson.data.inventory)) {
+            applyCloudData(resJson.data);
+          } else {
+            renderAll();
+            setSyncUI('online', 'Sheets');
+          }
+          pendingCloudPush = false;
+          if (forceToast) showToast('Saved & synced safely to Google Sheets!');
         } catch (e) {
-          setSyncUI('error', 'Sync Err');
-          if (forceToast) showToast('Cloud sync failed — check Firebase URL & rules', 'error');
+          pendingCloudPush = true;
+          setSyncUI('error', 'Retrying');
+          if (forceToast) showToast('Offline — will auto-sync as soon as internet is back', 'warning');
+        } finally {
+          isSyncBusy = false;
         }
       }
 
       async function pullFromCloud(forceToast) {
-        const base = (deviceMeta.syncUrl || '').replace(/\/+$/, '');
+        const base = (deviceMeta.syncUrl || '').trim().replace(/\/+$/, '');
         if (!base) return;
+        if (!isSheetsUrl(base)) {
+          setSyncUI('error', 'Bad URL');
+          if (forceToast) showToast('Paste your Google Sheets Web App URL ending in /exec', 'error');
+          return;
+        }
+        if (isSyncBusy && !forceToast) return;
+        isSyncBusy = true;
         setSyncUI('syncing', 'Loading...');
         try {
-          const resp = await fetch(`${base}/sbm_data.json`);
+          const resp = await fetch(`${base}?action=get&t=${Date.now()}`, { method: 'GET' });
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const data = await resp.json();
+          const json = await resp.json();
+          const data = json && json.ok ? json.data : json;
           if (data && Array.isArray(data.inventory)) {
-            state.updatedAt = 0; // allow manual pull to update
             applyCloudData(data);
-            if (forceToast) showToast('Latest stock & bills loaded from cloud!');
-          } else if (forceToast) {
-            showToast('Cloud database is empty — tap Push Local to Cloud', 'warning');
+            setSyncUI('online', 'Sheets');
+            if (forceToast) showToast('Merged latest stock & bills from Google Sheets!');
+          } else {
+            // Sheet is brand new / empty — automatically push local data up!
+            pendingCloudPush = true;
+            setSyncUI('online', 'Sheets');
+            if (forceToast) showToast('Google Sheet is empty — auto-syncing your local data now', 'warning');
           }
-          setSyncUI('online', 'Synced');
         } catch (e) {
           setSyncUI('error', 'Offline');
-          if (forceToast) showToast('Could not connect to cloud database', 'error');
+          if (forceToast) showToast('Could not connect to Google Sheets', 'error');
+        } finally {
+          isSyncBusy = false;
+          if (pendingCloudPush && navigator.onLine !== false) {
+            setTimeout(() => { if (!isSyncBusy && pendingCloudPush) pushToCloud(false); }, 150);
+          }
         }
       }
 
       function connectLiveSync(skipInitialPull) {
-        if (syncSource) { try { syncSource.close(); } catch (e) {} syncSource = null; }
-        const base = (deviceMeta.syncUrl || '').replace(/\/+$/, '');
-        if (!base) { setSyncUI('local', 'Local'); return; }
+        if (syncPollTimer) { clearInterval(syncPollTimer); syncPollTimer = null; }
+        const base = (deviceMeta.syncUrl || '').trim().replace(/\/+$/, '');
+        if (!base || !isSheetsUrl(base)) { setSyncUI('local', 'Local'); return; }
         if (!skipInitialPull) pullFromCloud(false);
-        try {
-          syncSource = new EventSource(`${base}/sbm_data.json`);
-          syncSource.addEventListener('put', (e) => {
-            try {
-              const msg = JSON.parse(e.data);
-              if (msg && msg.path === '/' && msg.data) applyCloudData(msg.data);
-            } catch (err) {}
-          });
-          syncSource.addEventListener('open', () => setSyncUI('online', 'Live'));
-          syncSource.addEventListener('error', () => setSyncUI('error', 'Retry...'));
-        } catch (e) {
-          setSyncUI('error', 'Offline');
-        }
+        setSyncUI('online', 'Sheets');
+        syncPollTimer = setInterval(() => {
+          if (document.hidden || isSyncBusy) return;
+          if (pendingCloudPush) pushToCloud(false);
+          else pullFromCloud(false);
+        }, 12000);
       }
+
+      window.addEventListener('online', () => {
+        if (isSheetsUrl(deviceMeta.syncUrl || '')) {
+          if (pendingCloudPush) pushToCloud(false);
+          else pullFromCloud(false);
+        }
+      });
+      window.addEventListener('pagehide', () => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!isSheetsUrl(deviceMeta.syncUrl || '')) return;
+        if (document.hidden) {
+          if (pendingCloudPush && !isSyncBusy) pushToCloud(false);
+        } else {
+          if (pendingCloudPush) pushToCloud(false);
+          else pullFromCloud(false);
+        }
+      });
 
       function saveState() {
         if (!isApplyingRemote) {
@@ -1257,11 +1516,12 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
-          // Ignore storage restrictions
+          if (typeof showToast === 'function') showToast('Phone storage full — export backup in Settings!', 'error');
         }
         if (!isApplyingRemote && deviceMeta.syncUrl) {
           clearTimeout(syncPushTimer);
-          syncPushTimer = setTimeout(() => pushToCloud(false), 350);
+          pendingCloudPush = true;
+          syncPushTimer = setTimeout(() => pushToCloud(false), 400);
         }
       }
 
@@ -1485,7 +1745,7 @@
 
         const totalUnits = state.inventory.reduce((s, i) => s + (Number(i.qty) || 0), 0);
         const totalValue = state.inventory.reduce((s, i) => s + ((Number(i.qty) || 0) * (Number(i.mrp) || 0)), 0);
-        const totalSales = state.sales.reduce((s, b) => s + (Number(b.total) || 0), 0);
+        const totalSales = state.sales.filter(b => b.status !== 'Returned').reduce((s, b) => s + (Number(b.total) || 0), 0);
 
         document.getElementById('kpi-total-items').textContent = state.inventory.length;
         document.getElementById('kpi-total-units').textContent = `${totalUnits.toLocaleString('en-IN')} units in stock`;
@@ -1543,7 +1803,7 @@
             <div class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50">
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-slate-900 truncate">${esc(bill.billNo)} — ${esc(bill.customerName || 'Walk-in')}</p>
-                <p class="text-xs text-slate-500">${esc(bill.date)} • ${bill.items.length} item(s) • ${esc(bill.paymentMode)}</p>
+                <p class="text-xs text-slate-500">${esc(bill.date)} • ${(bill.items || []).length} item(s) • ${esc(bill.paymentMode === 'Split' && bill.paymentSplit ? 'Split (' + ['cash','upi','card','credit'].filter(k => (Number(bill.paymentSplit[k])||0) > 0).map(k => k.toUpperCase() + ' ₹' + Number(bill.paymentSplit[k]).toFixed(0)).join(' + ') + ')' : (bill.paymentMode || 'Cash'))}${bill.status === 'Returned' ? ' [RETURNED]' : ''}</p>
               </div>
               <div class="flex items-center gap-3 shrink-0">
                 <span class="text-sm font-bold text-slate-900">${fmtINR(bill.total)}</span>
@@ -2422,6 +2682,7 @@ Return ONLY valid JSON matching this exact structure:
         document.getElementById('bill-gst-amt').textContent = fmtINR(gstAmt);
         document.getElementById('bill-total').textContent = fmtINR(total);
         document.getElementById('btn-generate-bill').disabled = cart.length === 0;
+        if (typeof updateSplitUI === 'function') updateSplitUI();
       }
 
       // Render Alerts
@@ -2447,6 +2708,44 @@ Return ONLY valid JSON matching this exact structure:
               </div>
             `;
           }).join('');
+        }
+
+        // Distributor Expiry-Return List (grouped by supplier)
+        const supListEl = document.getElementById('alerts-supplier-return-list');
+        if (supListEl) {
+          const groups = {};
+          allExp.forEach(item => {
+            const sup = (item.supplier || '').trim() || 'Unassigned Supplier';
+            if (!groups[sup]) groups[sup] = [];
+            groups[sup].push(item);
+          });
+          const supNames = Object.keys(groups).sort();
+          if (supNames.length === 0) {
+            supListEl.innerHTML = `<div class="p-5 text-center text-xs text-slate-400">No near-expiry or expired batches to return to distributors.</div>`;
+          } else {
+            supListEl.innerHTML = supNames.map(sup => {
+              const items = groups[sup];
+              const totalUnits = items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+              const totalMrp = items.reduce((s, i) => s + ((Number(i.qty) || 0) * (Number(i.mrp) || 0)), 0);
+              const waMsg = [
+                `Namaste ${sup},`,
+                `Expiry return request from *${state.store.name || 'Sri Balaji Medicals'}*:`,
+                ...items.map((it, idx) => `${idx + 1}. ${it.name} | Batch: ${it.batch || '-'} | Exp: ${fmtYM(it.exp)} | Qty: ${it.qty}`),
+                `Total Qty: ${totalUnits} (MRP value ~${fmtINR(totalMrp)}). Please arrange pickup / credit note. Thank you!`
+              ].join('\n');
+              return `
+                <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900">${esc(sup)}</p>
+                    <p class="text-xs text-slate-500">${items.length} batch(es) • ${totalUnits} unit(s) • Est. MRP ${fmtINR(totalMrp)}</p>
+                  </div>
+                  <a href="${formatWAUrl('', waMsg)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shrink-0">
+                    Send Return on WhatsApp
+                  </a>
+                </div>
+              `;
+            }).join('');
+          }
         }
 
         const lowList = document.getElementById('alerts-low-list');
@@ -2494,6 +2793,46 @@ Return ONLY valid JSON matching this exact structure:
         const q = (document.getElementById('cred-search')?.value || '').trim().toLowerCase();
         const totalPending = state.customers.reduce((s, c) => s + Math.max(0, Number(c.balance) || 0), 0);
         const totalPaid = state.customers.reduce((s, c) => s + (Number(c.paidTotal) || 0), 0);
+        // Refill reminders for customers whose latest purchase is 25+ days ago
+        const refillCard = document.getElementById('refill-reminders-card');
+        const refillList = document.getElementById('refill-reminders-list');
+        const refillBadge = document.getElementById('refill-count-badge');
+        if (refillCard && refillList) {
+          const todayMs = Date.now();
+          const due = state.customers.map(c => {
+            const hist = Array.isArray(c.history) ? c.history : [];
+            if (hist.length === 0) return null;
+            const latest = hist.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+            if (!latest || !latest.date) return null;
+            const dMs = Date.parse(latest.date);
+            if (!Number.isFinite(dMs)) return null;
+            const daysAgo = Math.floor((todayMs - dMs) / 86400000);
+            if (daysAgo < 25) return null;
+            const meds = (latest.items || []).map(i => i.name).filter(Boolean).slice(0, 3).join(', ');
+            return { customer: c, latest, daysAgo, meds };
+          }).filter(Boolean).sort((a, b) => b.daysAgo - a.daysAgo);
+          if (due.length === 0) {
+            refillCard.classList.add('hidden');
+          } else {
+            refillCard.classList.remove('hidden');
+            if (refillBadge) refillBadge.textContent = due.length;
+            refillList.innerHTML = due.map(d => {
+              const c = d.customer;
+              const msg = `Namaste ${c.name}, gentle refill reminder from *${state.store.name || 'Sri Balaji Medicals'}*. Your last purchase (${d.meds || 'medicines'}) was ${d.daysAgo} days ago on ${d.latest.date}. Reply here if you'd like us to keep your refill ready!`;
+              return `
+                <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900">${esc(c.name)} <span class="text-[11px] font-semibold text-emerald-700">• ${d.daysAgo}d ago</span></p>
+                    <p class="text-xs text-slate-500">${d.meds ? esc(d.meds) : 'Previous order'}${c.phone ? ' • ' + esc(c.phone) : ''}</p>
+                  </div>
+                  <a href="${formatWAUrl(c.phone || '', msg)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shrink-0">
+                    WhatsApp Refill
+                  </a>
+                </div>
+              `;
+            }).join('');
+          }
+        }
         document.getElementById('cred-kpi-pending').textContent = fmtINR0(totalPending);
         document.getElementById('cred-kpi-count').textContent = state.customers.length;
         document.getElementById('cred-kpi-paid').textContent = fmtINR0(totalPaid);
@@ -2581,19 +2920,25 @@ Return ONLY valid JSON matching this exact structure:
         if (state.sales.length === 0) {
           sList.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">No customer bills generated yet.</div>`;
         } else {
-          sList.innerHTML = state.sales.map(bill => `
-            <div class="px-4 py-3.5 flex items-center justify-between gap-3">
+          sList.innerHTML = state.sales.map(bill => {
+            const isRet = bill.status === 'Returned';
+            const modeLabel = bill.paymentMode === 'Split' && bill.paymentSplit
+              ? `Split (${['cash','upi','card','credit'].filter(k => (Number(bill.paymentSplit[k])||0) > 0).map(k => k.toUpperCase() + ' ₹' + Number(bill.paymentSplit[k]).toFixed(0)).join(' + ')})`
+              : (bill.paymentMode || 'Cash');
+            return `
+            <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 ${isRet ? 'bg-rose-50/40' : ''}">
               <div class="min-w-0">
-                <p class="text-sm font-bold text-slate-900">${esc(bill.billNo)} — ${esc(bill.customerName || 'Walk-in')}</p>
-                <p class="text-xs text-slate-500">${esc(bill.date)} • ${bill.items.length} item(s) • ${esc(bill.paymentMode)}${bill.customerPhone ? ' • ' + esc(bill.customerPhone) : ''}</p>
+                <p class="text-sm font-bold ${isRet ? 'text-slate-500 line-through' : 'text-slate-900'}">${esc(bill.billNo)} — ${esc(bill.customerName || 'Walk-in')} ${isRet ? '<span class="ml-1 inline-block no-underline px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">RETURNED</span>' : ''}</p>
+                <p class="text-xs text-slate-500">${esc(bill.date)} • ${(bill.items || []).length} item(s) • ${esc(modeLabel)}${bill.customerPhone ? ' • ' + esc(bill.customerPhone) : ''}</p>
                 ${bill.createdBy ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-[10px] font-semibold text-violet-700">Device: ${esc(bill.createdBy)}</span>` : ''}
               </div>
-              <div class="flex items-center gap-3 shrink-0">
-                <span class="text-sm font-bold text-brand-700">${fmtINR(bill.total)}</span>
-                <button type="button" data-view-bill="${esc(bill.billNo)}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">View / Print</button>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-sm font-bold ${isRet ? 'text-rose-500 line-through' : 'text-brand-700'}">${fmtINR(bill.total)}</span>
+                <button type="button" data-view-bill="${esc(bill.billNo)}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">View</button>
+                ${!isRet ? `<button type="button" data-return-bill="${esc(bill.billNo)}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100">Return</button>` : ''}
               </div>
             </div>
-          `).join('');
+          `; }).join('');
         }
 
         const pList = document.getElementById('hist-purchases-list');
@@ -2631,7 +2976,7 @@ Return ONLY valid JSON matching this exact structure:
                 <p class="inline-block px-2.5 py-1 rounded-md bg-brand-50 text-brand-800 font-bold text-[11px] uppercase mb-1">Tax Invoice / Cash Memo</p>
                 <p>Bill No: <strong class="text-slate-900">${esc(bill.billNo)}</strong></p>
                 <p>Date: <strong class="text-slate-900">${esc(bill.date)}</strong></p>
-                <p>Payment: <strong class="text-slate-900">${esc(bill.paymentMode)}</strong></p>
+                <p>Payment: <strong class="text-slate-900">${esc(bill.paymentMode === 'Split' && bill.paymentSplit ? 'Split (' + ['cash','upi','card','credit'].filter(k => (Number(bill.paymentSplit[k])||0) > 0).map(k => k.toUpperCase() + ' ₹' + Number(bill.paymentSplit[k]).toFixed(0)).join(' + ') + ')' : (bill.paymentMode || 'Cash'))}${bill.status === 'Returned' ? ' [RETURNED]' : ''}</strong></p>
                 ${bill.createdBy ? `<p>Device/Staff: <strong class="text-slate-900">${esc(bill.createdBy)}</strong></p>` : ''}
               </div>
             </div>
@@ -2915,6 +3260,50 @@ Return ONLY valid JSON matching this exact structure:
           if (bill) renderInvoiceModal(bill);
           return;
         }
+        const retBill = e.target.closest('[data-return-bill]');
+        if (retBill) {
+          const bill = state.sales.find(b => b.billNo === retBill.dataset.returnBill);
+          if (!bill || bill.status === 'Returned') return;
+          if (!confirm(`Return / Cancel ${bill.billNo} (${fmtINR(bill.total)})?\nStock quantities will be added back and customer credit/paid balance will be adjusted.`)) return;
+          bill.status = 'Returned';
+          bill.returnedAt = todayISO();
+          bill.updatedAt = Date.now();
+          // Restore stock
+          (bill.items || []).forEach(bi => {
+            const match = state.inventory.find(i => i.id === bi.id) ||
+              state.inventory.find(i => String(i.name||'').toLowerCase() === String(bi.name||'').toLowerCase() && String(i.batch||'').toLowerCase() === String(bi.batch||'').toLowerCase());
+            if (match) {
+              match.qty = (Number(match.qty) || 0) + (Number(bi.qty) || 0);
+              match.updatedAt = Date.now();
+            }
+          });
+          // Reverse customer balance / paid total
+          if (Array.isArray(state.customers)) {
+            const cPh = String(bill.customerPhone || '').replace(/\D/g, '');
+            const cNm = String(bill.customerName || '').trim().toLowerCase();
+            const cust = state.customers.find(c =>
+              (cPh.length >= 8 && String(c.phone||'').replace(/\D/g, '') === cPh) ||
+              (cNm && cNm !== 'walk-in customer' && String(c.name||'').trim().toLowerCase() === cNm)
+            );
+            if (cust) {
+              if (bill.paymentMode === 'Split' && bill.paymentSplit) {
+                const cr = Number(bill.paymentSplit.credit) || 0;
+                const pd = (Number(bill.paymentSplit.cash) || 0) + (Number(bill.paymentSplit.upi) || 0) + (Number(bill.paymentSplit.card) || 0);
+                cust.balance = Math.max(0, (Number(cust.balance) || 0) - cr);
+                cust.paidTotal = Math.max(0, (Number(cust.paidTotal) || 0) - pd);
+              } else if (bill.paymentMode === 'Credit') {
+                cust.balance = Math.max(0, (Number(cust.balance) || 0) - (Number(bill.total) || 0));
+              } else {
+                cust.paidTotal = Math.max(0, (Number(cust.paidTotal) || 0) - (Number(bill.total) || 0));
+              }
+              cust.updatedAt = Date.now();
+            }
+          }
+          saveState();
+          renderAll();
+          showToast(`${bill.billNo} marked Returned & stock restored!`);
+          return;
+        }
       });
 
       // Live edits inside staged purchase review table
@@ -2987,28 +3376,9 @@ Return ONLY valid JSON matching this exact structure:
       // Header sync button
       document.getElementById('btn-sync-status').addEventListener('click', () => {
         if (deviceMeta.syncUrl) { pullFromCloud(true); }
-        else { openSettings(); showToast('Add your Firebase Sync URL to sync live across devices'); }
+        else { openSettings(); showToast('Add your Google Sheets Web App URL to sync across devices'); }
       });
-      document.getElementById('btn-sync-push').addEventListener('click', () => {
-        state.store.name = document.getElementById('set-name').value.trim() || 'Sri Balaji Medicals';
-        state.store.address = document.getElementById('set-address').value.trim();
-        state.store.phone = document.getElementById('set-phone').value.trim();
-        state.store.dl = document.getElementById('set-dl').value.trim();
-        state.store.gstin = document.getElementById('set-gstin').value.trim().toUpperCase();
-        state.store.geminiKey = document.getElementById('set-gemini-key').value.trim();
-        deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
-        deviceMeta.deviceName = document.getElementById('set-device-name').value.trim() || 'Store Device';
-        saveDeviceMeta(deviceMeta);
-        state.updatedAt = Date.now();
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-        pushToCloud(true);
-        renderAll();
-      });
-      document.getElementById('btn-sync-pull').addEventListener('click', () => {
-        deviceMeta.syncUrl = document.getElementById('set-sync-url').value.trim().replace(/\/+$/, '');
-        saveDeviceMeta(deviceMeta);
-        pullFromCloud(true);
-      });
+
 
       // Send Bill directly to Customer WhatsApp
       document.getElementById('btn-whatsapp-invoice').addEventListener('click', () => {
@@ -3042,7 +3412,8 @@ Return ONLY valid JSON matching this exact structure:
           name: document.getElementById('cf-name').value.trim(),
           phone: document.getElementById('cf-phone').value.trim(),
           note: document.getElementById('cf-note').value.trim(),
-          balance: parseFloat(document.getElementById('cf-opening').value) || 0
+          balance: parseFloat(document.getElementById('cf-opening').value) || 0,
+          updatedAt: Date.now()
         };
         if (id) {
           const c = state.customers.find(x => x.id === id);
@@ -3066,12 +3437,40 @@ Return ONLY valid JSON matching this exact structure:
         if (!c || amt <= 0) return;
         c.balance = Math.max(0, (Number(c.balance) || 0) - amt);
         c.paidTotal = (Number(c.paidTotal) || 0) + amt;
+        c.updatedAt = Date.now();
         saveState();
         closeModal('modal-pay-credit');
         renderAll();
         showToast(`Payment of ${fmtINR(amt)} recorded!`);
       });
       document.getElementById('bill-discount').addEventListener('input', renderBilling);
+
+      // Split payment toggle & live balance helper
+      function updateSplitUI() {
+        const mode = document.getElementById('cust-payment')?.value;
+        const box = document.getElementById('split-payment-box');
+        if (!box) return;
+        box.classList.toggle('hidden', mode !== 'Split');
+        if (mode !== 'Split') return;
+        const totText = (document.getElementById('bill-total')?.textContent || '0').replace(/[^0-9.]/g, '');
+        const net = parseFloat(totText) || 0;
+        const sum = (parseFloat(document.getElementById('split-cash')?.value) || 0)
+          + (parseFloat(document.getElementById('split-upi')?.value) || 0)
+          + (parseFloat(document.getElementById('split-card')?.value) || 0)
+          + (parseFloat(document.getElementById('split-credit')?.value) || 0);
+        const diff = net - sum;
+        const st = document.getElementById('split-status');
+        if (st) {
+          if (Math.abs(diff) <= 0.5) { st.textContent = 'Matched ✓'; st.className = 'text-[10px] font-bold text-emerald-700'; }
+          else if (diff > 0) { st.textContent = `Remaining: ${fmtINR(diff)}`; st.className = 'text-[10px] font-semibold text-amber-700'; }
+          else { st.textContent = `Over by ${fmtINR(Math.abs(diff))}`; st.className = 'text-[10px] font-bold text-rose-600'; }
+        }
+      }
+      document.getElementById('cust-payment')?.addEventListener('change', updateSplitUI);
+      ['split-cash', 'split-upi', 'split-card', 'split-credit'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', updateSplitUI);
+      });
+
 
       // Add Medicine modal trigger
       document.getElementById('btn-add-medicine').addEventListener('click', () => {
@@ -3309,19 +3708,36 @@ Return ONLY valid JSON matching this exact structure:
           return s + (lineNet - lineNet / (1 + rate / 100));
         }, 0);
 
+        const payMode = document.getElementById('cust-payment').value;
+        let paymentSplit = null;
+        if (payMode === 'Split') {
+          const sCash = parseFloat(document.getElementById('split-cash').value) || 0;
+          const sUpi = parseFloat(document.getElementById('split-upi').value) || 0;
+          const sCard = parseFloat(document.getElementById('split-card').value) || 0;
+          const sCredit = parseFloat(document.getElementById('split-credit').value) || 0;
+          const sum = sCash + sUpi + sCard + sCredit;
+          if (Math.abs(sum - total) > 0.5) {
+            showToast(`Split total (${fmtINR(sum)}) must match Net Payable (${fmtINR(total)})`, 'error');
+            return;
+          }
+          paymentSplit = { cash: sCash, upi: sUpi, card: sCard, credit: sCredit };
+        }
+
         // Deduct stock
         cart.forEach(c => {
           const item = state.inventory.find(i => i.id === c.id);
-          if (item) item.qty = Math.max(0, item.qty - c.qty);
+          if (item) { item.qty = Math.max(0, item.qty - c.qty); item.updatedAt = Date.now(); }
         });
 
         const bill = {
+          id: uid('b'),
           billNo: `SBM-${state.nextBillSeq++}`,
           date: todayISO(),
           customerName: document.getElementById('cust-name').value.trim() || 'Walk-in Customer',
           customerPhone: document.getElementById('cust-phone').value.trim(),
           doctorName: document.getElementById('cust-doctor').value.trim(),
-          paymentMode: document.getElementById('cust-payment').value,
+          paymentMode: payMode,
+          paymentSplit,
           createdBy: deviceMeta.deviceName || 'Store Device',
           discountPct: discPct,
           subtotal,
@@ -3338,7 +3754,7 @@ Return ONLY valid JSON matching this exact structure:
         const cName = bill.customerName.trim();
         const cPhone = bill.customerPhone.trim();
         const isNamed = cName && cName.toLowerCase() !== 'walk-in customer';
-        if (isNamed || cPhone || bill.paymentMode === 'Credit') {
+        if (isNamed || cPhone || bill.paymentMode === 'Credit' || (bill.paymentSplit && bill.paymentSplit.credit > 0)) {
           let cust = state.customers.find(c =>
             (cPhone && c.phone && c.phone.replace(/\D/g, '') === cPhone.replace(/\D/g, '')) ||
             (isNamed && c.name.toLowerCase() === cName.toLowerCase())
@@ -3366,17 +3782,27 @@ Return ONLY valid JSON matching this exact structure:
             total: bill.total,
             items: bill.items.map(i => ({ name: i.name, batch: i.batch, qty: i.qty, mrp: i.mrp }))
           });
-          if (bill.paymentMode === 'Credit') {
+          if (bill.paymentMode === 'Split' && bill.paymentSplit) {
+            cust.balance = (Number(cust.balance) || 0) + (Number(bill.paymentSplit.credit) || 0);
+            cust.paidTotal = (Number(cust.paidTotal) || 0) + (Number(bill.paymentSplit.cash) || 0) + (Number(bill.paymentSplit.upi) || 0) + (Number(bill.paymentSplit.card) || 0);
+          } else if (bill.paymentMode === 'Credit') {
             cust.balance = (Number(cust.balance) || 0) + bill.total;
           } else {
             cust.paidTotal = (Number(cust.paidTotal) || 0) + bill.total;
           }
+          cust.updatedAt = Date.now();
         }
         cart = [];
         document.getElementById('cust-name').value = '';
         document.getElementById('cust-phone').value = '';
         document.getElementById('cust-doctor').value = '';
         document.getElementById('bill-discount').value = '0';
+        document.getElementById('cust-payment').value = 'UPI';
+        ['split-cash', 'split-upi', 'split-card', 'split-credit'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+        if (typeof updateSplitUI === 'function') updateSplitUI();
         saveState();
         renderAll();
         renderInvoiceModal(bill);
