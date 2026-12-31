@@ -1148,6 +1148,7 @@
               ]
             }
           ],
+          deletedInvKeys: {},
           nextBillSeq: 1002,
           updatedAt: 0
         };
@@ -1166,6 +1167,7 @@
               merged.sales = Array.isArray(parsed.sales) ? parsed.sales : [];
               merged.purchases = Array.isArray(parsed.purchases) ? parsed.purchases : [];
               merged.customers = Array.isArray(parsed.customers) ? parsed.customers : [];
+              merged.deletedInvKeys = (parsed.deletedInvKeys && typeof parsed.deletedInvKeys === 'object') ? parsed.deletedInvKeys : {};
               merged.nextBillSeq = Number(parsed.nextBillSeq) || 1002;
               return merged;
             }
@@ -1221,6 +1223,7 @@
           sales: state.sales || [],
           purchases: state.purchases || [],
           customers: state.customers || [],
+          deletedInvKeys: state.deletedInvKeys || {},
           nextBillSeq: state.nextBillSeq || 1002,
           updatedAt: state.updatedAt || Date.now(),
           updatedBy: deviceMeta.deviceName || 'Store Device'
@@ -1300,17 +1303,32 @@
         const bt = String(i.batch || '').trim().toLowerCase();
         return (nm || bt) ? `nb:${nm}|${bt}` : `id:${i.id || ''}`;
       }
-      function mergeInventory(localArr, remoteArr, preferLocalOnTie) {
+      function mergeDeletedKeys(localMap, remoteMap) {
+        const out = {};
+        [remoteMap, localMap].forEach(mp => {
+          if (!mp || typeof mp !== 'object') return;
+          Object.keys(mp).forEach(k => {
+            const ts = Number(mp[k]) || 0;
+            if (!out[k] || ts > out[k]) out[k] = ts;
+          });
+        });
+        return out;
+      }
+      function mergeInventory(localArr, remoteArr, preferLocalOnTie, deletedKeys) {
         const map = new Map();
+        const tomb = deletedKeys && typeof deletedKeys === 'object' ? deletedKeys : {};
         const place = (item, isLocal) => {
           if (!item || typeof item !== 'object') return;
           const k = invMatchKey(item);
+          const delTs = Math.max(Number(tomb[k]) || 0, Number(tomb['id:' + item.id]) || 0);
+          const itemTs = Number(item.updatedAt) || 0;
+          // If deleted more recently than (or at same time as) item's last update, keep it deleted!
+          if (delTs > 0 && delTs >= itemTs) return;
           if (!map.has(k)) {
-            map.set(k, { ...item, updatedAt: Number(item.updatedAt) || 0 });
+            map.set(k, { ...item, updatedAt: itemTs });
             return;
           }
           const cur = map.get(k);
-          const itemTs = Number(item.updatedAt) || 0;
           const curTs = Number(cur.updatedAt) || 0;
           if (itemTs > curTs || (itemTs === curTs && isLocal && preferLocalOnTie)) {
             map.set(k, { ...cur, ...item, id: cur.id || item.id, updatedAt: Math.max(itemTs, curTs) });
@@ -1347,9 +1365,10 @@
         const sales = mergeByKey(localState.sales, remoteData.sales, billKey, true);
         const purchases = mergeByKey(localState.purchases, remoteData.purchases, purchaseKey, true);
         const customers = mergeCustomers(localState.customers, remoteData.customers);
-        const inventory = mergeInventory(localState.inventory, remoteData.inventory, preferLocalInv);
+        const deletedInvKeys = mergeDeletedKeys(localState.deletedInvKeys, remoteData.deletedInvKeys);
+        const inventory = mergeInventory(localState.inventory, remoteData.inventory, preferLocalInv, deletedInvKeys);
         const nextBillSeq = computeNextBillSeq(sales, Math.max(Number(localState.nextBillSeq) || 1002, Number(remoteData.nextBillSeq) || 1002));
-        return { inventory, sales, purchases, customers, nextBillSeq };
+        return { inventory, sales, purchases, customers, nextBillSeq, deletedInvKeys };
       }
 
       function applyCloudData(data) {
@@ -1369,6 +1388,7 @@
         state.sales = merged.sales;
         state.purchases = merged.purchases;
         state.customers = merged.customers;
+        state.deletedInvKeys = merged.deletedInvKeys || {};
         state.nextBillSeq = merged.nextBillSeq;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         isApplyingRemote = false;
@@ -1411,6 +1431,7 @@
             state.purchases = merged.purchases;
             state.customers = merged.customers;
             state.inventory = merged.inventory;
+            state.deletedInvKeys = merged.deletedInvKeys || {};
             state.nextBillSeq = merged.nextBillSeq;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           }
@@ -1842,17 +1863,7 @@
         doc.setFontSize(16);
         doc.text(fmtRsPdf(customer.balance || 0), pageW - m - 10, y + 26, { align: 'right' });
 
-        y += 52;
-        // Built-in Payment Reminder box (so PDF alone carries both reminder & pending bills on 1 page!)
-        const remMsg = `Namaste ${customer.name || 'Customer'}, this is a gentle reminder from ${st.name || 'Sri Balaji Medicals'} that your pending balance is ${fmtRsPdf(customer.balance || 0)}. Kindly clear it at your convenience. Thank you!`;
-        const remLines = doc.splitTextToSize(remMsg, pageW - m * 2 - 20);
-        const remH = Math.max(30, remLines.length * 13 + 14);
-        doc.setFillColor(240, 253, 250);
-        doc.setDrawColor(15, 118, 110);
-        doc.roundedRect(m, y, pageW - m * 2, remH, 5, 5, 'FD');
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(15, 118, 110);
-        doc.text(remLines, m + 10, y + 16);
-        y += remH + 14;
+        y += 54;
         // Gather customer's bills (history + matching state.sales)
         const billMap = new Map();
         (Array.isArray(customer.history) ? customer.history : []).forEach(h => {
@@ -3432,11 +3443,16 @@ Return ONLY valid JSON matching this exact structure:
         const delMed = e.target.closest('[data-del-med]');
         if (delMed) {
           const id = delMed.dataset.delMed;
+          const target = state.inventory.find(i => i.id === id);
+          if (!state.deletedInvKeys || typeof state.deletedInvKeys !== 'object') state.deletedInvKeys = {};
+          const nowTs = Date.now();
+          state.deletedInvKeys['id:' + id] = nowTs;
+          if (target) state.deletedInvKeys[invMatchKey(target)] = nowTs;
           state.inventory = state.inventory.filter(i => i.id !== id);
           cart = cart.filter(c => c.id !== id);
           saveState();
           renderAll();
-          showToast('Medicine removed from stock');
+          showToast('Medicine permanently deleted from stock');
           return;
         }
 
@@ -3532,7 +3548,8 @@ Return ONLY valid JSON matching this exact structure:
         if (waRemind) {
           const c = (state.customers || []).find(x => x.id === waRemind.dataset.waRemind);
           if (c) {
-            const msg = `Namaste ${c.name}, gentle reminder from *${state.store.name || 'Sri Balaji Medicals'}*: your pending balance is *${fmtINR(c.balance)}*. Please find your bill statement PDF attached. Thank you!`;
+            const stName = state.store.name || 'Sri Balaji Medicals';
+            const msg = `నమస్తే ${c.name} గారు,\n*${stName}* నుండి చిన్న గుర్తుచేయుట: మీ పెండింగ్ బ్యాలెన్స్ *${fmtINR(c.balance)}*. దయచేసి మీ బిల్ స్టేట్‌మెంట్ PDF ను చూడగలరు. ధన్యవాదాలు!\n\nNamaste ${c.name},\nGentle reminder from *${stName}*: your pending balance is *${fmtINR(c.balance)}*. Please find your bill statement PDF attached. Thank you!`;
             const blob = buildCreditStatementPdfBlob(c);
             sharePdfOnWhatsApp(blob, `Credit-${safePdfName(c.name)}.pdf`, c.phone, msg);
           }
@@ -3667,13 +3684,18 @@ Return ONLY valid JSON matching this exact structure:
       // Send Bill directly to Customer WhatsApp
       document.getElementById('btn-whatsapp-invoice').addEventListener('click', () => {
         if (!activeInvoice) return;
+        const stName = state.store.name || 'Sri Balaji Medicals';
         const lines = [
-          `*${state.store.name || 'Sri Balaji Medicals'}*`,
+          `*${stName}*`,
+          `బిల్ నం: ${activeInvoice.billNo} | తేదీ: ${activeInvoice.date}`,
+          `మొత్తం: *${fmtINR(activeInvoice.total)}*`,
+          'మీ బిల్ PDF అటాచ్ చేయబడింది. ధన్యవాదాలు! త్వరగా కోలుకోవాలని కోరుకుంటున్నాము.',
+          '',
           `Bill No: ${activeInvoice.billNo} | Date: ${activeInvoice.date}`,
           `Customer: ${activeInvoice.customerName}`,
           `*Total: ${fmtINR(activeInvoice.total)}*`,
           'Please find your invoice PDF attached. Thank you! Get well soon.'
-        ].filter(Boolean).join('\n');
+        ].join('\n');
         const blob = buildBillPdfBlob(activeInvoice);
         sharePdfOnWhatsApp(blob, `${safePdfName(activeInvoice.billNo)}.pdf`, activeInvoice.customerPhone, lines);
       });
