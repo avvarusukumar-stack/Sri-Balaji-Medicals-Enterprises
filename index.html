@@ -77,6 +77,7 @@
     }
     .perf-row { content-visibility: auto; contain-intrinsic-size: 64px; }
   </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col md:flex-row">
 
@@ -1664,6 +1665,274 @@
         if (p.length === 10) p = '91' + p;
         return p ? `https://wa.me/${p}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
       }
+
+      function fmtRsPdf(n) {
+        return 'Rs. ' + (Number(n) || 0).toFixed(2);
+      }
+
+      function safePdfName(str) {
+        return String(str || 'document').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'document';
+      }
+
+      function buildBillPdfBlob(bill) {
+        if (!window.jspdf || !window.jspdf.jsPDF) return null;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+        const st = state.store || {};
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const m = 36;
+        let y = 40;
+
+        // Store Header
+        doc.setFillColor(15, 118, 110);
+        doc.rect(0, 0, pageW, 10, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(15, 118, 110);
+        doc.text(String(st.name || 'Sri Balaji Medicals'), m, y);
+        doc.setFontSize(10);
+        doc.setTextColor(71, 85, 105);
+        doc.setFont('helvetica', 'normal');
+        y += 15;
+        if (st.address) {
+          const addrLines = doc.splitTextToSize(String(st.address), pageW - m * 2 - 140);
+          doc.text(addrLines, m, y);
+          y += addrLines.length * 12;
+        }
+        const metaLine = [st.phone ? 'Ph: ' + st.phone : '', st.dl ? 'DL: ' + st.dl : '', st.gstin ? 'GSTIN: ' + st.gstin : ''].filter(Boolean).join('  |  ');
+        if (metaLine) { doc.text(metaLine, m, y); y += 13; }
+
+        // Invoice Tag on top-right
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        doc.text(bill.status === 'Returned' ? 'TAX INVOICE (RETURNED)' : 'TAX INVOICE', pageW - m, 40, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(71, 85, 105);
+        doc.text(`Bill No: ${bill.billNo || '-'}`, pageW - m, 55, { align: 'right' });
+        doc.text(`Date: ${bill.date || '-'}`, pageW - m, 69, { align: 'right' });
+
+        y = Math.max(y, 84) + 6;
+        doc.setDrawColor(226, 232, 240);
+        doc.line(m, y, pageW - m, y);
+        y += 16;
+
+        // Customer Box
+        const payLabel = bill.paymentMode === 'Split' && bill.paymentSplit
+          ? 'Split (' + ['cash','upi','card','credit'].filter(k => (Number(bill.paymentSplit[k])||0) > 0).map(k => k.toUpperCase() + ' Rs.' + Number(bill.paymentSplit[k]).toFixed(0)).join(' + ') + ')'
+          : String(bill.paymentMode || 'Cash');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(15, 23, 42);
+        doc.text(`Customer: ${String(bill.customerName || 'Walk-in Customer').slice(0, 42)}`, m, y);
+        if (bill.customerPhone) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(71, 85, 105); doc.text(`Ph: ${bill.customerPhone}`, pageW - m, y, { align: 'right' }); }
+        y += 14;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
+        const payLines = doc.splitTextToSize(`Payment: ${payLabel}`, pageW - m * 2 - 140);
+        doc.text(payLines, m, y);
+        if (bill.doctorName) { doc.text(`Dr: ${String(bill.doctorName).slice(0, 28)}`, pageW - m, y, { align: 'right' }); }
+        y += Math.max(14, payLines.length * 12) + 4;
+
+        // Table Header
+        const drawHeader = () => {
+          doc.setFillColor(241, 245, 249);
+          doc.rect(m, y, pageW - m * 2, 20, 'F');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(30, 41, 59);
+          doc.text('#', m + 6, y + 13);
+          doc.text('Medicine', m + 24, y + 13);
+          doc.text('Batch', m + 245, y + 13);
+          doc.text('Exp', m + 315, y + 13);
+          doc.text('Qty', m + 372, y + 13, { align: 'right' });
+          doc.text('MRP', m + 435, y + 13, { align: 'right' });
+          doc.text('Amount', pageW - m - 6, y + 13, { align: 'right' });
+          y += 20;
+        };
+        drawHeader();
+
+        // Rows
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+        (bill.items || []).forEach((it, idx) => {
+          if (y > pageH - 130) { doc.addPage(); y = 40; drawHeader(); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); }
+          const qty = Number(it.qty) || 0;
+          const mrp = Number(it.mrp) || 0;
+          const amt = qty * mrp;
+          const nm = String(it.name || '').slice(0, 40);
+          doc.setTextColor(15, 23, 42);
+          doc.text(String(idx + 1), m + 6, y + 14);
+          doc.text(nm, m + 24, y + 14);
+          doc.setTextColor(71, 85, 105);
+          doc.text(String(it.batch || '-').slice(0, 12), m + 245, y + 14);
+          doc.text(String(it.exp || '-'), m + 315, y + 14);
+          doc.text(String(qty), m + 372, y + 14, { align: 'right' });
+          doc.text(mrp.toFixed(2), m + 435, y + 14, { align: 'right' });
+          doc.setTextColor(15, 23, 42);
+          doc.text(amt.toFixed(2), pageW - m - 6, y + 14, { align: 'right' });
+          doc.setDrawColor(241, 245, 249);
+          doc.line(m, y + 20, pageW - m, y + 20);
+          y += 20;
+        });
+
+        // Totals Box
+        y += 14;
+        const rx = pageW - m - 180;
+        doc.setFontSize(10); doc.setTextColor(71, 85, 105);
+        doc.text('Subtotal:', rx, y); doc.text(fmtRsPdf(bill.subtotal || bill.total), pageW - m - 6, y, { align: 'right' });
+        y += 15;
+        if ((Number(bill.discountAmt) || 0) > 0) {
+          doc.text(`Discount (${bill.discountPct || 0}%):`, rx, y);
+          doc.setTextColor(190, 18, 60);
+          doc.text('-' + fmtRsPdf(bill.discountAmt), pageW - m - 6, y, { align: 'right' });
+          doc.setTextColor(71, 85, 105);
+          y += 15;
+        }
+        doc.text('Incl. GST (CGST + SGST):', rx, y); doc.text(fmtRsPdf(bill.gstAmt || 0), pageW - m - 6, y, { align: 'right' });
+        y += 10;
+        doc.setDrawColor(15, 118, 110);
+        doc.line(rx, y, pageW - m, y);
+        y += 18;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(15, 118, 110);
+        doc.text('Net Payable:', rx, y); doc.text(fmtRsPdf(bill.total), pageW - m - 6, y, { align: 'right' });
+
+        // Footer
+        y += 32;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
+        doc.text('Thank you! Get well soon.', m, y);
+        if (bill.createdBy) doc.text(`Billed by: ${bill.createdBy}`, pageW - m, y, { align: 'right' });
+        return doc.output('blob');
+      }
+
+      function buildCreditStatementPdfBlob(customer) {
+        if (!window.jspdf || !window.jspdf.jsPDF) return null;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+        const st = state.store || {};
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const m = 36;
+        let y = 40;
+
+        doc.setFillColor(185, 28, 28);
+        doc.rect(0, 0, pageW, 10, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(15, 118, 110);
+        doc.text(String(st.name || 'Sri Balaji Medicals'), m, y);
+        doc.setFontSize(12); doc.setTextColor(185, 28, 28);
+        doc.text('CREDIT / UDHAAR STATEMENT', pageW - m, y, { align: 'right' });
+        y += 16;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(71, 85, 105);
+        if (st.address) { const aL = doc.splitTextToSize(String(st.address), pageW - m * 2 - 190); doc.text(aL, m, y); y += aL.length * 12; }
+        if (st.phone) { doc.text(`Ph: ${st.phone}`, m, y); y += 13; }
+        doc.text(`Statement Date: ${todayISO()}`, pageW - m, 56, { align: 'right' });
+
+        y = Math.max(y, 82) + 8;
+        doc.setDrawColor(226, 232, 240);
+        doc.line(m, y, pageW - m, y);
+        y += 18;
+
+        // Customer details & Pending Balance Box
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+        doc.text(String(customer.name || 'Customer'), m, y);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(71, 85, 105);
+        if (customer.phone) doc.text(`Phone: ${customer.phone}`, m, y + 14);
+        if (customer.note) { const nL = doc.splitTextToSize(`Note: ${customer.note}`, pageW - m * 2 - 210); doc.text(nL.slice(0, 2), m, y + 28); }
+
+        doc.setFillColor(254, 242, 242);
+        doc.roundedRect(pageW - m - 190, y - 12, 190, 48, 6, 6, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(185, 28, 28);
+        doc.text('TOTAL PENDING BALANCE', pageW - m - 10, y + 4, { align: 'right' });
+        doc.setFontSize(16);
+        doc.text(fmtRsPdf(customer.balance || 0), pageW - m - 10, y + 26, { align: 'right' });
+
+        y += 54;
+        // Gather customer's bills (history + matching state.sales)
+        const billMap = new Map();
+        (Array.isArray(customer.history) ? customer.history : []).forEach(h => {
+          if (h && h.billNo) billMap.set(h.billNo, h);
+        });
+        const cPh = String(customer.phone || '').replace(/\D/g, '');
+        const cNm = String(customer.name || '').trim().toLowerCase();
+        (state.sales || []).forEach(b => {
+          const bPh = String(b.customerPhone || '').replace(/\D/g, '');
+          const bNm = String(b.customerName || '').trim().toLowerCase();
+          if ((cPh.length >= 8 && bPh === cPh) || (cNm && bNm === cNm)) {
+            billMap.set(b.billNo, {
+              billNo: b.billNo, date: b.date, mode: b.paymentMode,
+              total: b.total, status: b.status || 'Active', items: b.items || []
+            });
+          }
+        });
+        const bills = Array.from(billMap.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+        doc.setFillColor(241, 245, 249);
+        doc.rect(m, y, pageW - m * 2, 20, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(30, 41, 59);
+        doc.text('Bill No', m + 6, y + 13);
+        doc.text('Date', m + 85, y + 13);
+        doc.text('Mode', m + 165, y + 13);
+        doc.text('Medicines', m + 235, y + 13);
+        doc.text('Total (Rs.)', pageW - m - 6, y + 13, { align: 'right' });
+        y += 20;
+
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+        if (bills.length === 0) {
+          doc.setTextColor(100, 116, 139);
+          doc.text('Opening balance recorded (no itemized bills linked yet).', m + 6, y + 16);
+          y += 24;
+        } else {
+          bills.forEach(b => {
+            if (y > pageH - 80) { doc.addPage(); y = 40; }
+            const meds = (b.items || []).map(i => i.name).filter(Boolean).join(', ').slice(0, 38) || '-';
+            const modeTxt = String(b.mode || '-') + (b.status === 'Returned' ? ' (Ret)' : '');
+            doc.setTextColor(15, 23, 42);
+            doc.text(String(b.billNo || '-'), m + 6, y + 14);
+            doc.setTextColor(71, 85, 105);
+            doc.text(String(b.date || '-'), m + 85, y + 14);
+            doc.text(modeTxt, m + 165, y + 14);
+            doc.text(meds, m + 235, y + 14);
+            doc.setTextColor(15, 23, 42);
+            doc.text((Number(b.total) || 0).toFixed(2), pageW - m - 6, y + 14, { align: 'right' });
+            doc.setDrawColor(241, 245, 249);
+            doc.line(m, y + 20, pageW - m, y + 20);
+            y += 20;
+          });
+        }
+
+        y += 20;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(71, 85, 105);
+        doc.text(`Total Paid So Far: ${fmtRsPdf(customer.paidTotal || 0)}`, m, y);
+        y += 18;
+        doc.setTextColor(100, 116, 139);
+        doc.text('Kindly clear your pending balance at your convenience. Thank you for trusting us!', m, y);
+        return doc.output('blob');
+      }
+
+      async function sharePdfOnWhatsApp(blob, filename, phone, message) {
+        if (blob) {
+          try {
+            const pdfFile = new File([blob], filename, { type: 'application/pdf' });
+            // On mobile (Android/iOS), native share attaches the actual PDF directly to WhatsApp!
+            if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+              await navigator.share({ title: filename, text: message, files: [pdfFile] });
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return; // User cancelled share sheet
+          }
+          // Desktop fallback: download PDF automatically + open WhatsApp with message ready
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast(`PDF downloaded (${filename}) — attach it in WhatsApp!`, 'success');
+        } else {
+          showToast('PDF library still loading — sending text message on WhatsApp', 'warning');
+        }
+        window.open(formatWAUrl(phone, message), '_blank');
+      }
+
       let expandedCustId = null;
 
       function switchView(view) {
@@ -3249,8 +3518,9 @@ Return ONLY valid JSON matching this exact structure:
         if (waRemind) {
           const c = (state.customers || []).find(x => x.id === waRemind.dataset.waRemind);
           if (c) {
-            const msg = `Namaste ${c.name}, gentle reminder from *${state.store.name || 'Sri Balaji Medicals'}*: your pending balance is *${fmtINR(c.balance)}*. Thank you!`;
-            window.open(formatWAUrl(c.phone, msg), '_blank');
+            const msg = `Namaste ${c.name}, gentle reminder from *${state.store.name || 'Sri Balaji Medicals'}*: your pending balance is *${fmtINR(c.balance)}*. Please find your bill statement PDF attached. Thank you!`;
+            const blob = buildCreditStatementPdfBlob(c);
+            sharePdfOnWhatsApp(blob, `Credit-${safePdfName(c.name)}.pdf`, c.phone, msg);
           }
           return;
         }
@@ -3387,15 +3657,11 @@ Return ONLY valid JSON matching this exact structure:
           `*${state.store.name || 'Sri Balaji Medicals'}*`,
           `Bill No: ${activeInvoice.billNo} | Date: ${activeInvoice.date}`,
           `Customer: ${activeInvoice.customerName}`,
-          activeInvoice.createdBy ? `Billed by: ${activeInvoice.createdBy}` : '',
-          '---',
-          ...activeInvoice.items.map(i => `${i.name} (B:${i.batch}) x${i.qty} = ${fmtINR(i.mrp * i.qty)}`),
-          '---',
-          activeInvoice.discountAmt > 0 ? `Discount (${activeInvoice.discountPct}%): -${fmtINR(activeInvoice.discountAmt)}` : '',
-          `*Total (${activeInvoice.paymentMode}): ${fmtINR(activeInvoice.total)}*`,
-          'Thank you! Get well soon.'
+          `*Total: ${fmtINR(activeInvoice.total)}*`,
+          'Please find your invoice PDF attached. Thank you! Get well soon.'
         ].filter(Boolean).join('\n');
-        window.open(formatWAUrl(activeInvoice.customerPhone, lines), '_blank');
+        const blob = buildBillPdfBlob(activeInvoice);
+        sharePdfOnWhatsApp(blob, `${safePdfName(activeInvoice.billNo)}.pdf`, activeInvoice.customerPhone, lines);
       });
 
       // Add Customer modal
