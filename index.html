@@ -1842,7 +1842,17 @@
         doc.setFontSize(16);
         doc.text(fmtRsPdf(customer.balance || 0), pageW - m - 10, y + 26, { align: 'right' });
 
-        y += 54;
+        y += 52;
+        // Built-in Payment Reminder box (so PDF alone carries both reminder & pending bills on 1 page!)
+        const remMsg = `Namaste ${customer.name || 'Customer'}, this is a gentle reminder from ${st.name || 'Sri Balaji Medicals'} that your pending balance is ${fmtRsPdf(customer.balance || 0)}. Kindly clear it at your convenience. Thank you!`;
+        const remLines = doc.splitTextToSize(remMsg, pageW - m * 2 - 20);
+        const remH = Math.max(30, remLines.length * 13 + 14);
+        doc.setFillColor(240, 253, 250);
+        doc.setDrawColor(15, 118, 110);
+        doc.roundedRect(m, y, pageW - m * 2, remH, 5, 5, 'FD');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(15, 118, 110);
+        doc.text(remLines, m + 10, y + 16);
+        y += remH + 14;
         // Gather customer's bills (history + matching state.sales)
         const billMap = new Map();
         (Array.isArray(customer.history) ? customer.history : []).forEach(h => {
@@ -1909,8 +1919,12 @@
         if (blob) {
           try {
             const pdfFile = new File([blob], filename, { type: 'application/pdf' });
-            // On mobile (Android/iOS), native share attaches the actual PDF directly to WhatsApp!
+            // Android WhatsApp often drops text captions on PDF shares — copy message so user can tap Paste in 1 sec!
+            if (message && navigator.clipboard && navigator.clipboard.writeText) {
+              try { await navigator.clipboard.writeText(message); } catch (e) {}
+            }
             if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+              showToast('Message copied! Tap Paste in WhatsApp caption if needed.', 'success');
               await navigator.share({ title: filename, text: message, files: [pdfFile] });
               return;
             }
